@@ -23,12 +23,12 @@ function makeSnapshot() {
       durationMinutes: 30,
       sections: [{ id: "section-1", questionIds: ["synthetic-question-valid"] }],
     }, {
-      id: "synthetic-test-invalid",
+      id: "synthetic-test-unsupported",
       title: "Synthetic invalid test",
       isPublished: true,
       questionCount: 1,
       durationMinutes: 30,
-      sections: [{ id: "section-2", questionIds: ["synthetic-question-structured"] }],
+      sections: [{ id: "section-2", questionIds: ["synthetic-question-unsupported"] }],
     }],
     questions: [{
       id: "synthetic-question-valid",
@@ -36,8 +36,8 @@ function makeSnapshot() {
       correctOption: "B",
       explanation: "PRIVATE ANSWER EXPLANATION",
     }, {
-      id: "synthetic-question-structured",
-      type: "matching",
+      id: "synthetic-question-unsupported",
+      type: "essay",
       correctOption: "A",
       explanation: "PRIVATE STRUCTURED EXPLANATION",
     }],
