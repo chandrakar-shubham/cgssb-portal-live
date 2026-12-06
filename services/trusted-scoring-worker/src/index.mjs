@@ -15,7 +15,6 @@ const HISTORY_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const HISTORY_ANSWERS = new Set(["A", "B", "C", "D", null]);
 const HISTORY_STATUSES = new Set([
   "not_visited", "unanswered", "answered", "marked_for_review", "answered_and_marked",
-  "markedForReview",
 ]);
 
 // History is a public student-facing DTO: allowlist nested maps as well as top-level fields.
