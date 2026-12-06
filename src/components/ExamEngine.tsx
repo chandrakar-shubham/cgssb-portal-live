@@ -89,12 +89,16 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
 
       // Reject malformed navigation coordinates instead of restoring an
       // impossible question/section position.
+      const savedSectionQuestionCount = Array.isArray(test.sections?.[parsed.currentSectionIndex]?.questionIds)
+        ? test.sections[parsed.currentSectionIndex].questionIds.length
+        : expectedQuestionIds.length;
       if (
         !Number.isInteger(parsed.currentSectionIndex) ||
         parsed.currentSectionIndex < 0 ||
         parsed.currentSectionIndex >= Math.max(test.sections.length, 1) ||
         !Number.isInteger(parsed.currentQuestionIndex) ||
-        parsed.currentQuestionIndex < 0
+        parsed.currentQuestionIndex < 0 ||
+        parsed.currentQuestionIndex >= Math.max(savedSectionQuestionCount, 1)
       ) return null;
 
       // A checkpoint is a snapshot, not a pause in wall-clock exam time.
@@ -522,7 +526,7 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
           <div className="max-w-[140px] sm:max-w-md truncate">
             <h1 className="text-xs sm:text-sm font-bold text-white truncate">{test.title}</h1>
             <span className="text-[10px] text-emerald-400 font-semibold block">
-              +{test.marksPerQuestion} / -{test.negativeMarksPerQuestion.toFixed(2)} negative marking
+              +{test.marksPerQuestion} / -{Number(test.negativeMarksPerQuestion || 0).toFixed(2)} negative marking
             </span>
           </div>
         </div>
