@@ -8,7 +8,7 @@ export const TRUSTED_SINGLE_KEY_QUESTION_TYPES = Object.freeze([
  * Pure authoritative-scoring primitive. Inputs must come from trusted records.
  * Supports only the verified single-choice contract; unknown types fail closed.
  */
-export function scoreAttempt({ questions, responses, defaultMarks = 1, defaultNegativeMarks = null, supportedQuestionTypes = ["single", "single-choice", "mcq", "multiple-choice", ""] }) {
+export function scoreAttempt({ questions, responses, defaultMarks = 1, defaultNegativeMarks = null, supportedQuestionTypes = TRUSTED_SINGLE_KEY_QUESTION_TYPES }) {
   if (!Array.isArray(questions) || questions.length === 0 || questions.length > 500) {
     throw new TypeError("questions must contain 1..500 trusted questions");
   }
