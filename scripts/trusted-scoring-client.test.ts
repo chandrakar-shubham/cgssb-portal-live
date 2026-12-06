@@ -179,6 +179,44 @@ test('released review validates the per-question result structure', async () => 
   );
 });
 
+
+
+test('released review rejects duplicate question IDs and malformed scoring metrics', async () => {
+  const makeClient = (questionResults: unknown[]) => createTrustedScoringClient({
+    baseUrl: 'https://scoring.example.workers.dev',
+    getIdToken: async () => 'token',
+    fetchImpl: async () => response({
+      ok: true,
+      canViewSolutions: true,
+      attempt: {
+        id: 'attempt-1',
+        scoreBreakdown: { rawScore: 2, questionResults },
+      },
+    }),
+  });
+  const valid = {
+    questionId: 'q1',
+    subject: 'Maths',
+    status: 'correct',
+    marks: 2,
+    negativeMarks: 0,
+    score: 2,
+    correctOption: 'A',
+  };
+  await assert.rejects(
+    makeClient([valid, { ...valid }]).getAttemptReview('attempt-1'),
+    /invalid question result/,
+  );
+  await assert.rejects(
+    makeClient([{ ...valid, score: Number.NaN }]).getAttemptReview('attempt-1'),
+    /invalid question result/,
+  );
+  await assert.rejects(
+    makeClient([{ ...valid, explanation: { leaked: true } }]).getAttemptReview('attempt-1'),
+    /invalid question result/,
+  );
+});
+
 test('submission rejects top-level getters without invoking them', async () => {
   let getterCalls = 0;
   const unsafe = { ...submission };
