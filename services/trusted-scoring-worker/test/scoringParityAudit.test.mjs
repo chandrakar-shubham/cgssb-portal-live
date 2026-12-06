@@ -186,7 +186,7 @@ test("AUDIT: legacy maxScore preserves input precision while Worker rounds aggre
     defaultMarks: 0.333, defaultNegativeMarks: 0,
   });
 
-  assert.equal(app.maxScore, 0.999);
+  assert.ok(Math.abs(app.maxScore - 0.999) < 1e-12);
   assert.equal(trusted.maxScore, 1);
   assert.notEqual(app.maxScore, trusted.maxScore);
 });
