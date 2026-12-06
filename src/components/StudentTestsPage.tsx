@@ -55,7 +55,12 @@ export const StudentTestsPage: React.FC<Props> = ({ tests, attempts = [], onStar
     setLoadError(null);
     Promise.all([
       fetchMySeriesEnrollmentsFromFirestore(user.id),
-      syncBundlesFromFirestore()
+      // Bundle catalogue is supplemental; a bundle sync outage must not hide
+      // successfully loaded student enrolments.
+      syncBundlesFromFirestore().catch(error => {
+        console.warn('[StudentTests] Bundle catalogue sync failed:', error);
+        return { list: [] as TestSeriesBundle[] };
+      })
     ]).then(([rows, synced]) => {
       if (cancelled) return;
       setEnrollments(rows);
