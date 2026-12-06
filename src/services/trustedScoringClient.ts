@@ -337,16 +337,33 @@ export function createTrustedScoringClient(options: TrustedScoringClientOptions)
             !Array.isArray((breakdown as Record<string, unknown>).questionResults)) {
           throw new TrustedScoringApiError('Trusted review response contains an invalid score breakdown.', 502, 'INVALID_RESPONSE');
         }
-        for (const result of (breakdown as { questionResults: unknown[] }).questionResults) {
+        const questionResults = (breakdown as Record<string, unknown>).questionResults as unknown[];
+        if (questionResults.length === 0 || questionResults.length > 500) {
+          throw new TrustedScoringApiError('Trusted review response contains an invalid question result count.', 502, 'INVALID_RESPONSE');
+        }
+        const seenQuestionIds = new Set<string>();
+        for (const result of questionResults) {
           if (!result || typeof result !== 'object' || Array.isArray(result)) {
             throw new TrustedScoringApiError('Trusted review response contains an invalid question result.', 502, 'INVALID_RESPONSE');
           }
           const questionResult = result as Record<string, unknown>;
-          if (typeof questionResult.questionId !== 'string' ||
-              (questionResult.correctOption !== undefined &&
-               !['A', 'B', 'C', 'D'].includes(questionResult.correctOption as string))) {
+          if (typeof questionResult.questionId !== 'string' || !ID_PATTERN.test(questionResult.questionId) ||
+              seenQuestionIds.has(questionResult.questionId) ||
+              typeof questionResult.subject !== 'string' ||
+              !['correct', 'incorrect', 'unattempted'].includes(questionResult.status as string) ||
+              !['A', 'B', 'C', 'D'].includes(questionResult.correctOption as string) ||
+              !Number.isFinite(questionResult.marks) ||
+              !Number.isFinite(questionResult.negativeMarks) ||
+              !Number.isFinite(questionResult.score) ||
+              (questionResult.explanation !== undefined && typeof questionResult.explanation !== 'string') ||
+              (questionResult.explanationHindi !== undefined && typeof questionResult.explanationHindi !== 'string')) {
             throw new TrustedScoringApiError('Trusted review response contains an invalid question result.', 502, 'INVALID_RESPONSE');
           }
+          seenQuestionIds.add(questionResult.questionId);
+        }
+        if (Object.prototype.hasOwnProperty.call(breakdown, 'rawScore') &&
+            !Number.isFinite((breakdown as Record<string, unknown>).rawScore)) {
+          throw new TrustedScoringApiError('Trusted review response contains an invalid raw score.', 502, 'INVALID_RESPONSE');
         }
       }
       return {
