@@ -65,7 +65,11 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
 
   // Timer State
   const sessionKey = `cgssb_exam_session_${test.id}`;
-  
+  const questionIdentityKey = questions.map(question => question.id).join('\u001f');
+  const sectionLayoutKey = (test.sections || [])
+    .map(section => `${section.id}:${(section.questionIds || []).join(',')}`)
+    .join('|');
+
   // Check if an existing session is present for this test
   const savedSession = useMemo(() => {
     try {
@@ -117,7 +121,7 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
     } catch {
       return null;
     }
-  }, [sessionKey, test.id, questions.length]);
+  }, [sessionKey, test.id, questionIdentityKey, sectionLayoutKey]);
 
   const [sessionId] = useState(() => {
     if (savedSession?.sessionId && typeof savedSession.sessionId === 'string') {
