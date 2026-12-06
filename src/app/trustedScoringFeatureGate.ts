@@ -17,13 +17,16 @@ export interface TrustedScoringRuntimeConfig {
 export interface TrustedScoringIdentity {
   uid?: string | null;
   isAnonymous?: boolean;
+  isBlocked?: boolean;
+  status?: 'active' | 'blocked' | 'suspended' | string;
 }
 
 export function isTrustedScoringFeatureEnabled(
   config: TrustedScoringRuntimeConfig,
   identity: TrustedScoringIdentity | null | undefined,
 ): boolean {
-  if (config.enabled !== 'true' || !identity?.uid || identity.isAnonymous === true) {
+  if (config.enabled !== 'true' || !identity?.uid || identity.isAnonymous === true ||
+      identity.isBlocked === true || identity.status === 'blocked' || identity.status === 'suspended') {
     return false;
   }
 
