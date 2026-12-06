@@ -65,13 +65,13 @@ for (const alias of ['', 'single', 'single-choice', 'mcq', 'multiple-choice', 'M
     questions[1],
   ]), `single-answer alias should be accepted: ${alias}`);
 }
-assert.throws(
-  () => assertTrustedScoringQuestionCompatibility(test, [
-    { ...questions[0], questionType: 'matching' } as StudentQuestion,
+// The renderer's shared option grid records one A-D selection for these formats.
+for (const questionType of ['matching', 'assertion_reason', 'multi_statement']) {
+  assert.doesNotThrow(() => assertTrustedScoringQuestionCompatibility(test, [
+    { ...questions[0], questionType } as StudentQuestion,
     questions[1],
-  ]),
-  /not yet supported/,
-);
+  ]), `single-key display type should be accepted: ${questionType}`);
+}
 assert.throws(
   () => assertTrustedScoringQuestionCompatibility(test, [
     { ...questions[0], options: [{ label: 'A', text: 'One' }, { label: 'E', text: 'Five' }] },
@@ -80,15 +80,11 @@ assert.throws(
   /A-D labels/,
 );
 const submitCallsBeforeUnsupported = submitCalls;
-await assert.rejects(() => submitAndLoadTrustedAttemptReview({
-  test, identity, config,
-  submission: { testId: 'test-1', timeTakenSeconds: 45, submissionId: 'client-session-unsupported', responses: { q1: 'B' } },
-  client, readQuestions: async (_db, ids) => questions.map((question, index) => ({
-    id: question.id,
-    data: { ...question, ...(index === 0 ? { questionType: 'multi_statement' } : {}) } as unknown as Record<string, unknown>,
-  })),
-}), /not yet supported/);
-assert.equal(submitCalls, submitCallsBeforeUnsupported, 'unsupported exam must be rejected before server submission');
+assert.throws(() => assertTrustedScoringQuestionCompatibility(test, [
+  { ...questions[0], questionType: 'essay' } as StudentQuestion,
+  questions[1],
+]), /not yet supported/);
+assert.equal(submitCalls, submitCallsBeforeUnsupported, 'unsupported question formats must fail preflight');
 
 const result = await submitAndLoadTrustedAttemptReview({
   test, identity, config,
