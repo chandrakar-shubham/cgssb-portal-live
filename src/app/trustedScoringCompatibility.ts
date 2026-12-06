@@ -8,6 +8,7 @@ import type { StudentQuestion } from '../utils/studentQuestionProjection';
  */
 const TRUSTED_SINGLE_ANSWER_TYPES = new Set([
   '', 'single', 'single-choice', 'mcq', 'multiple-choice',
+  'matching', 'assertion_reason', 'multi_statement',
 ]);
 export function assertTrustedScoringQuestionCompatibility(
   test: Pick<MockTest, 'questionCount' | 'sections'>,
@@ -24,7 +25,7 @@ export function assertTrustedScoringQuestionCompatibility(
   }
   for (const id of ids) {
     const question = byId.get(id)!;
-    const type = String(question.questionType || question.type || 'mcq').toLowerCase();
+    const type = String(question.questionType || question.type || 'mcq').trim().toLowerCase();
     if (!TRUSTED_SINGLE_ANSWER_TYPES.has(type)) {
       throw new Error('This test contains question types not yet supported by trusted scoring.');
     }
