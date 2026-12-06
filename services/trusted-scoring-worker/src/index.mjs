@@ -158,12 +158,15 @@ export function createTrustedScoringWorker({
         const rawLimit = url.searchParams.get("limit");
         const pageSize = rawLimit === null ? 25 : Number(rawLimit);
         if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50 ||
-            [...url.searchParams.keys()].some(key => !["limit", "cursor"].includes(key))) {
+            [...url.searchParams.keys()].some(key => !["limit", "cursor"].includes(key)) ||
+            url.searchParams.getAll("limit").length > 1 ||
+            url.searchParams.getAll("cursor").length > 1) {
           return respond({ error: "INVALID_HISTORY_QUERY" }, 400);
         }
         let cursor;
         const encodedCursor = url.searchParams.get("cursor");
         if (encodedCursor) {
+          if (encodedCursor.length > 2048) return respond({ error: "INVALID_HISTORY_CURSOR" }, 400);
           try {
             const decoded = JSON.parse(decodeURIComponent(encodedCursor));
             if (!decoded || typeof decoded.submittedAt !== "string" ||
