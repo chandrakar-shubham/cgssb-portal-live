@@ -86,6 +86,21 @@ assert.throws(() => parseTrustedAttemptReceipt(
 ), /out-of-range/);
 
 assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, percentage: 49.99 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /percentages do not match/);
+
+assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, accuracy: 99 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /percentages do not match/);
+
+assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, totalDurationSeconds: 0 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /out-of-range exam timing/);
+
+assert.throws(() => parseTrustedAttemptReceipt(
   { ...receipt, timeTakenSeconds: -1 },
   { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
 ), /out-of-range/);
