@@ -92,6 +92,18 @@ export function parseTrustedAttemptReceipt(
     return sector;
   });
   const totalQuestions = questionIds.length;
+  const integerFields = [
+    'timeTakenSeconds', 'totalDurationSeconds', 'correctCount', 'incorrectCount',
+    'unattemptedCount', 'attemptedCount', 'markedForReviewCount',
+  ];
+  if (integerFields.some(field => !Number.isInteger(raw[field]) || (raw[field] as number) < 0) ||
+      (raw.score as number) < 0 || (raw.maxScore as number) < 0 ||
+      (raw.score as number) > (raw.maxScore as number) + 0.01 ||
+      (raw.percentage as number) < 0 || (raw.percentage as number) > 100 ||
+      (raw.accuracy as number) < 0 || (raw.accuracy as number) > 100 ||
+      (raw.negativeMarksDeducted as number) < 0) {
+    throw new Error('Trusted attempt receipt has out-of-range score, timing, or count fields.');
+  }
   const markedForReviewCount = Object.values(questionStatuses).filter(status =>
     status === 'marked_for_review' || status === 'answered_and_marked',
   ).length;
@@ -107,6 +119,7 @@ export function parseTrustedAttemptReceipt(
       !Number.isInteger(raw.unattemptedCount) || !Number.isInteger(raw.attemptedCount) ||
       !Number.isInteger(raw.markedForReviewCount) ||
       (raw.attemptedCount as number) !== (raw.correctCount as number) + (raw.incorrectCount as number) ||
+      (raw.attemptedCount as number) !== Object.values(responses).filter(answer => answer != null).length ||
       (raw.attemptedCount as number) + (raw.unattemptedCount as number) !== totalQuestions ||
       raw.markedForReviewCount !== markedForReviewCount) {
     throw new Error('Trusted attempt receipt violates exam count invariants.');
