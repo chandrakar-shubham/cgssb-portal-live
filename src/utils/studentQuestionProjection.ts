@@ -104,6 +104,18 @@ export function toStudentQuestion(question: Question | Record<string, unknown>):
         }
         return safe;
       });
+    } else if (field === 'pypAppearances' && Array.isArray(value)) {
+      // PYQ provenance is display metadata, but imported records can contain
+      // arbitrary extra properties. Keep only the documented public fields.
+      projected[field] = value.map(appearance => {
+        if (!appearance || typeof appearance !== 'object') return {};
+        const item = appearance as Record<string, unknown>;
+        const safe: Record<string, unknown> = {};
+        for (const key of ['id', 'examName', 'year', 'shift']) {
+          if (Object.prototype.hasOwnProperty.call(item, key)) safe[key] = item[key];
+        }
+        return safe;
+      });
     } else if (['statements', 'columnA', 'columnB'].includes(field) && Array.isArray(value)) {
       projected[field] = value.map(entry => {
         if (!entry || typeof entry !== 'object') return {};
