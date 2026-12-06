@@ -179,6 +179,10 @@ test("HTTP attempt history sanitizes nested response, status, and analytics proj
   assert.equal(submitted.status, 201);
 
   const record = [...repository.records.values()][0];
+  repository.records.set("foreign-record", {
+    fingerprint: "foreign",
+    result: { id: "foreign-attempt", userId: "student-2", submittedAt: "2099-01-01T00:00:00.000Z", score: 999 },
+  });
   record.result.responses = { q1: "A", leakedAnswer: "D", nested: { correctOption: "B" } };
   record.result.questionStatuses = {
     q1: "answered", q2: "unanswered", leaked: "answer_key_exposed",
@@ -195,6 +199,8 @@ test("HTTP attempt history sanitizes nested response, status, and analytics proj
   const body = await history.json();
   assert.equal(history.status, 200);
   assert.equal(body.attempts.length, 1);
+  assert.ok(body.attempts.every(item => item.userId === "student-1"));
+  assert.equal(body.attempts.some(item => item.id === "foreign-attempt"), false);
   const attempt = body.attempts[0];
   assert.deepEqual(attempt.responses, { q1: "A" });
   assert.deepEqual(attempt.questionStatuses, { q1: "answered", q2: "unanswered" });
