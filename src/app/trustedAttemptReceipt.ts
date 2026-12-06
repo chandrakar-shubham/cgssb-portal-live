@@ -92,8 +92,23 @@ export function parseTrustedAttemptReceipt(
     return sector;
   });
   const totalQuestions = questionIds.length;
-  if ((raw.attemptedCount as number) !== (raw.correctCount as number) + (raw.incorrectCount as number) ||
-      (raw.attemptedCount as number) + (raw.unattemptedCount as number) !== totalQuestions) {
+  const markedForReviewCount = Object.values(questionStatuses).filter(status =>
+    status === 'marked_for_review' || status === 'answered_and_marked',
+  ).length;
+  for (const questionId of questionIds) {
+    const hasAnswer = responses[questionId] != null;
+    const status = questionStatuses[questionId];
+    if ((hasAnswer && status !== 'answered' && status !== 'answered_and_marked') ||
+        (!hasAnswer && (status === 'answered' || status === 'answered_and_marked'))) {
+      throw new Error('Trusted attempt receipt has mismatched responses and question statuses.');
+    }
+  }
+  if (!Number.isInteger(raw.correctCount) || !Number.isInteger(raw.incorrectCount) ||
+      !Number.isInteger(raw.unattemptedCount) || !Number.isInteger(raw.attemptedCount) ||
+      !Number.isInteger(raw.markedForReviewCount) ||
+      (raw.attemptedCount as number) !== (raw.correctCount as number) + (raw.incorrectCount as number) ||
+      (raw.attemptedCount as number) + (raw.unattemptedCount as number) !== totalQuestions ||
+      raw.markedForReviewCount !== markedForReviewCount) {
     throw new Error('Trusted attempt receipt violates exam count invariants.');
   }
   return {
