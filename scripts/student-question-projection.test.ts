@@ -56,6 +56,21 @@ assert.equal('modelKey' in projected.statements![0], false);
 assert.equal('nested' in projected.statements![0], false);
 assert.equal('isAnswer' in projected.columnA![0], false);
 
+// Malformed structured fields must not bypass their nested allowlists.
+const malformedNested = toStudentQuestion({
+  id: 'q-malformed',
+  options: { answerKey: 'A', correctOption: 'A' },
+  statements: { explanation: 'private' },
+  pypAppearances: { internalNotes: 'private' },
+  columnA: { isAnswer: true },
+  columnB: 'unexpected',
+});
+assert.equal(malformedNested.id, 'q-malformed');
+for (const field of ['options', 'statements', 'pypAppearances', 'columnA', 'columnB']) {
+  assert.equal(Object.prototype.hasOwnProperty.call(malformedNested, field), false, `malformed structured field copied: ${field}`);
+}
+assert.equal(containsForbiddenStudentField(projected), false, 'projected question contains forbidden nested fields');
+
 const many = toStudentQuestions([canonical, { ...canonical, id: 'q-2' }]);
 assert.equal(many.length, 2);
 assert.equal(many[1].id, 'q-2');
