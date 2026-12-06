@@ -1,0 +1,84 @@
+# Trusted scoring cutover: policy decision record
+
+**Status:** BLOCKED — assessment-owner scoring policy decision required  
+**Scope:** Proposed migration from browser-side exam scoring to the trusted scoring Worker  
+**Production impact:** None. This record does not authorize a cutover, merge, Worker deployment, Firestore-rule change, or production data migration.
+
+## Executive finding
+
+The trusted Worker is not yet a drop-in replacement for the active exam submission path. The active `src/App.tsx` handler calls `calculateExamScore` with test-level marks and penalties. The Worker resolves question-level overrides and falls back to test-level values. Their defaults and zero-value semantics also differ. These differences can change candidate marks, maximum marks, percentages, and result analytics.
+
+The correct policy cannot be inferred safely from implementation details. An assessment owner must select the authoritative rule and confirm whether already-published tests were authored with test-level or question-level scoring values as their intended contract.
+
+## Observed implementations
+
+| Concern | Current App.tsx / examScoring.ts | Trusted Worker |
+|---|---|---|
+| Marks source | One test-level `marksPerQuestion` value for every question | Question-level `marks` when present; otherwise test-level default |
+| Negative marks source | One test-level `negativeMarksPerQuestion` value for every question | Question-level `negativeMarks` when present; otherwise test-level default |
+| Missing test marks | App caller uses `marksPerQuestion || 1` | Test definition defaults to 1 |
+| Missing test negative marks | App caller uses `negativeMarksPerQuestion || 0` | Test definition defaults to one-third of default marks |
+| Explicit zero test marks | App caller's `|| 1` changes zero to 1 | Nullish fallback preserves zero |
+| Explicit zero question marks | The App calculation does not use per-question marks | Worker preserves zero |
+| Unsupported formats | App supports broader exam formats in its current domain | Worker fails closed for non-single-answer types |
+| Overall negative score | Floors net score at zero | Floors net score at zero |
+| Subject score | Floors each subject score at zero | Floors each subject score at zero |
+| Precision | Net score / deductions rounded to 2 decimals; max score is unrounded; percentage rounded to 2 decimals | Aggregate score, deduction and max score rounded to 2 decimals; percentage rounded to 2 decimals |
+
+Relevant implementation locations:
+- `src/App.tsx`: active submit handler and its `||` defaults
+- `src/app/examScoring.ts`: test-level scoring and subject analytics
+- `services/trusted-scoring-worker/src/trustedTestDefinition.mjs`: trusted test defaults and per-question validation
+- `services/trusted-scoring-worker/src/scoring.mjs`: authoritative per-question scoring
+
+## Concrete divergence examples
+
+1. **Question-level overrides:** two questions each carry 1 mark and 0.25 negative marks, while the test-level defaults are 2 and 0.5. With one correct and one incorrect response, the App scores 1.50 / 4.00 and deducts 0.50. The Worker scores 0.75 / 2.00 and deducts 0.25.
+2. **Missing negative-mark policy:** with a 1-mark question and an incorrect answer, the App handler defaults the penalty to 0. The Worker defaults it to one-third of the marks (rounded in the aggregate). Candidate scores differ.
+3. **Explicit zero test marks:** the App handler's `0 || 1` fallback treats zero as 1. The Worker preserves zero.
+4. **Question types:** the active exam engine supports matching, assertion/reason and multi-statement interactions; the Worker intentionally rejects those types until a scoring contract is implemented.
+
+These are policy-level differences, not merely formatting differences. A silent migration could alter historical comparability and candidate outcomes.
+
+## Decision required from assessment owner
+
+Please choose and document one policy:
+
+### Policy A — Preserve the active App contract
+- Test-level marks and negative marks apply uniformly to all questions.
+- Missing negative marks mean zero.
+- Explicit zero test marks remain subject to a clarified rule; the current App caller accidentally converts zero to one.
+- Question-level overrides are ignored or rejected.
+- The Worker must reproduce the App's intended (not accidental) semantics exactly.
+
+### Policy B — Adopt per-question scoring as authoritative
+- Question-level marks and negative marks apply when present.
+- Missing question-level values fall back to test-level values.
+- Missing test-level negative marks use a separately approved default (zero or one-third; must be explicit).
+- Explicit zero is a valid value and remains zero.
+- Published test data must be audited before activation to detect unintended/malformed overrides.
+
+### Policy C — Versioned hybrid policy
+- Each published test carries an explicit scoring-policy version.
+- Existing tests retain their approved legacy interpretation.
+- New tests use the new per-question policy only after authoring validation.
+- The Worker rejects tests with missing or unsupported policy versions rather than guessing.
+
+**Recommendation for engineering safety:** Policy C offers the clearest migration and audit trail if legacy tests have mixed authoring conventions. This is a technical recommendation only; it is not an assessment-owner decision or authorization to change candidate scoring.
+
+## Required gates before cutover
+
+- [ ] Assessment owner signs off on one policy and all defaults/zero semantics.
+- [ ] Inventory published test metadata and canonical question scoring fields in a non-production environment. Do not export answer keys or student records into the audit report.
+- [ ] Build differential fixtures from representative published tests, including zero, omitted, fractional and per-question override cases.
+- [ ] Add parity tests for every supported question type and result field.
+- [ ] Resolve subject normalization, per-subject score floors, and rounding/max-score precision.
+- [ ] Verify submission receipt, review, history, leaderboard, analytics and offline retry compatibility with existing UI consumers.
+- [ ] Run synthetic-account integration tests against a dedicated non-production Firebase project.
+- [ ] Rehearse idempotent retry, partial failure, rollback and feature-flag disablement.
+- [ ] Run load/concurrency tests against the complete trusted submission path, not just static/read-only pages.
+- [ ] Obtain explicit operator approval before production cutover.
+
+## Current safeguards
+
+The trusted-scoring feature remains fail-closed. The live `App.tsx` submission handler has not been switched. The Worker is not deployed, production Firestore rules have not been changed, and no production attempt data has been migrated by this work.
