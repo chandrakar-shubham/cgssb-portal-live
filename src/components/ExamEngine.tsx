@@ -93,8 +93,9 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
 
       // Reject malformed navigation coordinates instead of restoring an
       // impossible question/section position.
-      const savedSectionQuestionCount = Array.isArray(test.sections?.[parsed.currentSectionIndex]?.questionIds)
-        ? test.sections[parsed.currentSectionIndex].questionIds.length
+      const configuredSectionQuestionCount = test.sections?.[parsed.currentSectionIndex]?.questionIds?.length || 0;
+      const savedSectionQuestionCount = configuredSectionQuestionCount > 0
+        ? configuredSectionQuestionCount
         : expectedQuestionIds.length;
       if (
         !Number.isInteger(parsed.currentSectionIndex) ||
