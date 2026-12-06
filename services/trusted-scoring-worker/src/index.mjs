@@ -4,6 +4,54 @@ import { submitTrustedAttempt } from "./submitAttemptService.mjs";
 import { loadAuthorizedAttemptReview } from "./attemptReviewService.mjs";
 import { createTrustedAttemptRepository } from "./createTrustedAttemptRepository.mjs";
 
+const HISTORY_FIELDS = [
+  "id", "userId", "userName", "testId", "testTitle", "category", "submittedAt",
+  "timeTakenSeconds", "totalDurationSeconds", "responses", "questionStatuses",
+  "score", "maxScore", "percentage", "accuracy", "correctCount", "incorrectCount",
+  "unattemptedCount", "attemptedCount", "markedForReviewCount", "negativeMarksDeducted",
+  "sectorAnalysis", "submissionId", "seriesId", "targetKey", "targetExam",
+];
+const HISTORY_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const HISTORY_ANSWERS = new Set(["A", "B", "C", "D", null]);
+const HISTORY_STATUSES = new Set([
+  "not_visited", "unanswered", "answered", "marked_for_review", "answered_and_marked",
+  "markedForReview",
+]);
+
+// History is a public student-facing DTO: allowlist nested maps as well as top-level fields.
+function projectHistoryAttempt(attempt) {
+  if (!attempt || typeof attempt !== "object" || Array.isArray(attempt)) return {};
+  const safe = {};
+  for (const field of HISTORY_FIELDS) {
+    if (!Object.prototype.hasOwnProperty.call(attempt, field)) continue;
+    const value = attempt[field];
+    if (field === "responses" || field === "questionStatuses") {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const projected = {};
+      for (const [questionId, entry] of Object.entries(value)) {
+        if (!HISTORY_ID.test(questionId)) continue;
+        if (field === "responses" && HISTORY_ANSWERS.has(entry ?? null)) projected[questionId] = entry ?? null;
+        if (field === "questionStatuses" && HISTORY_STATUSES.has(entry)) projected[questionId] = entry;
+      }
+      safe[field] = projected;
+    } else if (field === "sectorAnalysis") {
+      if (!Array.isArray(value)) continue;
+      safe[field] = value.filter(item => item && typeof item === "object" && !Array.isArray(item)).map(item => {
+        const projected = {};
+        if (typeof item.subject === "string") projected.subject = item.subject.slice(0, 120);
+        for (const metric of ["total", "correct", "incorrect", "unattempted", "accuracy", "score", "maxScore"]) {
+          if (Number.isFinite(item[metric])) projected[metric] = item[metric];
+        }
+        return projected;
+      });
+    } else if (typeof value === "string" || typeof value === "boolean" ||
+        (typeof value === "number" && Number.isFinite(value))) {
+      safe[field] = value;
+    }
+  }
+  return safe;
+}
+
 const json = (body, status = 200, extraHeaders = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -119,16 +167,7 @@ export function createTrustedScoringWorker({
           const rows = await repository.listAttemptsForStudent({ uid: identity.uid, pageSize: pageSize + 1, cursor });
           const hasMore = rows.length > pageSize;
           const page = rows.slice(0, pageSize);
-          const fields = ["id", "userId", "userName", "testId", "testTitle", "category",
-            "submittedAt", "timeTakenSeconds", "totalDurationSeconds", "responses", "questionStatuses",
-            "score", "maxScore", "percentage", "accuracy", "correctCount", "incorrectCount",
-            "unattemptedCount", "attemptedCount", "markedForReviewCount", "negativeMarksDeducted",
-            "sectorAnalysis", "submissionId", "seriesId", "targetKey", "targetExam"];
-          const attempts = page.map(attempt => {
-            const safe = {};
-            for (const field of fields) if (Object.prototype.hasOwnProperty.call(attempt, field)) safe[field] = attempt[field];
-            return safe;
-          });
+          const attempts = page.map(projectHistoryAttempt);
           const last = page[page.length - 1];
           const nextCursor = hasMore && last
             ? encodeURIComponent(JSON.stringify({ submittedAt: last.submittedAt, id: last.id }))
