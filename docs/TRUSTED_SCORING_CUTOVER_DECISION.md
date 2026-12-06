@@ -82,3 +82,17 @@ Please choose and document one policy:
 ## Current safeguards
 
 The trusted-scoring feature remains fail-closed. The live `App.tsx` submission handler has not been switched. The Worker is not deployed, production Firestore rules have not been changed, and no production attempt data has been migrated by this work.
+
+## Existing capacity evidence — 2026-12-06 audit
+
+The repository contains a successful distributed **10,000 virtual-user read-only HTTP run**:
+
+- Workflow: [Phase 8 Distributed 10000-VU Promotion Gate](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/38043270055)
+- Executed: 2026-10-10; branch: `main`; commit: `941c2de4bba7dd2e45f2e963f86ceb5fa2ca3728`
+- Shape: 8 independent shards × 1,250 virtual users, 60 seconds, Firebase Hosting read-only routes; no authentication or writes.
+- Aggregate: 551,309 HTTP requests, 66 errors (0.01%), 8,981.7 requests/second, conservative maximum shard p95 27.3 ms; aggregate acceptance passed (error rate ≤1%, p95 ≤2,000 ms).
+- All eight shard jobs and the aggregate job completed successfully.
+
+This is valid evidence that the read-only Hosting routes handled that test profile at that point in time. It is **not** evidence of 10,000 authenticated students starting exams, submitting answers, invoking trusted scoring, reading review/history, or writing Firestore attempts. It also predates the current PR's student projection and trusted-scoring changes. The release gate therefore remains: rerun an appropriately controlled load test against the integrated, non-production student journey before trusted-scoring cutover. Do not infer current end-to-end exam capacity from the October read-only result.
+
+The current PR head `48b151c5b55eccb64351925f49ea7cefd1ffa5e5` passed both CI workflows on 2026-12-06 (CGSSB Firebase Spark CI #922 and Build Integrity #1275). Those workflows include static 5k/7.5k/10k promotion-guard checks; those checks are not new live load runs.
