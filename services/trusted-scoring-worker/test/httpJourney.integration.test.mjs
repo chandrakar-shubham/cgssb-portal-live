@@ -158,3 +158,37 @@ test("HTTP route rejects client-supplied score and identity fields", async () =>
   assert.equal((await response.json()).error, "FORBIDDEN_CLIENT_FIELD");
   assert.equal(repository.records.size, 0);
 });
+
+
+test("HTTP attempt history sanitizes nested response, status, and analytics projections", async () => {
+  const { worker, repository, headers } = setup();
+  const submitted = await worker.fetch(new Request("https://worker.test/v1/attempts:submit", {
+    method: "POST", headers, body: JSON.stringify(payload),
+  }), { FIREBASE_PROJECT_ID: "test-project" });
+  assert.equal(submitted.status, 201);
+
+  const record = [...repository.records.values()][0];
+  record.result.responses = { q1: "A", leakedAnswer: "D", nested: { correctOption: "B" } };
+  record.result.questionStatuses = {
+    q1: "answered", q2: "unanswered", leaked: "answer_key_exposed",
+  };
+  record.result.sectorAnalysis = [{
+    subject: "Maths", total: 2, correct: 1, score: 1.5,
+    correctOption: "B", explanation: "private internal detail",
+  }];
+  record.result.internalWorkerMetadata = { serviceAccount: "must-not-leak" };
+
+  const history = await worker.fetch(new Request("https://worker.test/v1/attempts?limit=10", {
+    headers: { authorization: headers.authorization },
+  }), { FIREBASE_PROJECT_ID: "test-project" });
+  const body = await history.json();
+  assert.equal(history.status, 200);
+  assert.equal(body.attempts.length, 1);
+  const attempt = body.attempts[0];
+  assert.deepEqual(attempt.responses, { q1: "A" });
+  assert.deepEqual(attempt.questionStatuses, { q1: "answered", q2: "unanswered" });
+  assert.deepEqual(attempt.sectorAnalysis, [{
+    subject: "Maths", total: 2, correct: 1, score: 1.5,
+  }]);
+  assert.equal("internalWorkerMetadata" in attempt, false);
+});
