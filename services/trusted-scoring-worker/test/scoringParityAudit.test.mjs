@@ -284,3 +284,56 @@ test("AUDIT: Worker subject labels diverge from the App taxonomy normalization",
   assert.notEqual(result.questionResults[0].subject, "Chhattisgarh General Studies");
   assert.notEqual(result.questionResults[1].subject, "Chhattisgarh General Studies");
 });
+
+
+test("AUDIT: persisted Worker subject analytics retain raw labels instead of App taxonomy", async () => {
+  const { submitTrustedAttempt } = await import("../src/submitAttemptService.mjs");
+  const testDefinition = {
+    id: "subject-taxonomy-test",
+    title: "Subject taxonomy parity",
+    category: "CGSSB",
+    isPublished: true,
+    questionCount: 2,
+    durationMinutes: 20,
+    marksPerQuestion: 1,
+    negativeMarksPerQuestion: 0,
+    sections: [{ id: "section-1", questionIds: ["cg-alias", "blank-subject"] }],
+  };
+  const questions = [
+    { id: "cg-alias", subject: "Chhattisgarh Special Knowledge", correctOption: "A" },
+    { id: "blank-subject", subject: "   ", correctOption: "B" },
+  ];
+  let savedAttempt;
+  const repository = {
+    async findAttemptByIdempotencyKey() { return null; },
+    async loadPublishedTest() { return testDefinition; },
+    async authorizeAttempt() { return true; },
+    async loadStudentProfile(uid) { return { id: uid, name: "Synthetic student" }; },
+    async loadCanonicalQuestions(ids) { return questions.filter(question => ids.includes(question.id)); },
+    async commitAttemptAtomically({ attempt }) {
+      savedAttempt = attempt;
+      return { kind: "created", result: attempt };
+    },
+  };
+  const result = await submitTrustedAttempt({
+    uid: "student-taxonomy",
+    submission: {
+      testId: "subject-taxonomy-test",
+      clientAttemptId: "taxonomy-submission",
+      timeTakenSeconds: 60,
+      responses: { "cg-alias": "A", "blank-subject": "B" },
+      questionStatuses: {},
+    },
+    repository,
+    now: Date.parse("2026-12-06T00:00:00.000Z"),
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(savedAttempt.sectorAnalysis.map(item => item.subject), [
+    "Chhattisgarh Special Knowledge",
+    "General",
+  ]);
+  // Both labels normalize to "Chhattisgarh General Studies" in the active App.
+  // Thus the Worker currently stores two sectors where App analytics combine one.
+  assert.equal(savedAttempt.sectorAnalysis.length, 2);
+});
