@@ -147,3 +147,46 @@ test("AUDIT: App.tsx defaults omitted negative marks to zero while trusted defin
   assert.equal(trusted.negDeduction, Number((1 / 3).toFixed(2)));
   assert.notEqual(app.negDeduction, trusted.negDeduction);
 });
+
+
+test("AUDIT: legacy App exposes subject-level score analytics while Worker receipt has no sectorAnalysis", () => {
+  const questions = [
+    { id: "history-1", subject: "History", correctOption: "A" },
+    { id: "history-2", subject: "History", correctOption: "B" },
+    { id: "science-1", subject: "Science", correctOption: "C" },
+  ];
+  const responses = { "history-1": "D", "history-2": "D", "science-1": "C" };
+  const app = legacyAppScore({
+    questions, responses, marksPerQuestion: 1, negativeMarksPerQuestion: 1,
+  });
+  const trusted = scoreAttempt({
+    questions, responses, defaultMarks: 1, defaultNegativeMarks: 1,
+  });
+
+  assert.equal(app.netScore, 0);
+  assert.equal(trusted.netScore, 0);
+  assert.equal(trusted.questionResults.length, 3);
+  assert.equal(Object.hasOwn(trusted, "sectorAnalysis"), false);
+  // The legacy result contract includes per-subject counts and scores; Worker
+  // output currently exposes only per-question statuses, so UI parity is not proven.
+});
+
+test("AUDIT: legacy maxScore preserves input precision while Worker rounds aggregate maxScore", () => {
+  const questions = [
+    { id: "q1", correctOption: "A", marks: 0.333 },
+    { id: "q2", correctOption: "B", marks: 0.333 },
+    { id: "q3", correctOption: "C", marks: 0.333 },
+  ];
+  const app = legacyAppScore({
+    questions, responses: { q1: "A", q2: "B", q3: "C" },
+    marksPerQuestion: 0.333, negativeMarksPerQuestion: 0,
+  });
+  const trusted = scoreAttempt({
+    questions, responses: { q1: "A", q2: "B", q3: "C" },
+    defaultMarks: 0.333, defaultNegativeMarks: 0,
+  });
+
+  assert.equal(app.maxScore, 0.999);
+  assert.equal(trusted.maxScore, 1);
+  assert.notEqual(app.maxScore, trusted.maxScore);
+});
