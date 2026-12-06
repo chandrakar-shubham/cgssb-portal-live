@@ -165,8 +165,11 @@ export function createTrustedScoringWorker({
         if (typeof repository.listAttemptsForStudent !== "function") return respond({ error: "HISTORY_BACKEND_NOT_CONFIGURED" }, 503);
         try {
           const rows = await repository.listAttemptsForStudent({ uid: identity.uid, pageSize: pageSize + 1, cursor });
-          const hasMore = rows.length > pageSize;
-          const page = rows.slice(0, pageSize);
+          if (!Array.isArray(rows)) throw new Error("invalid history repository response");
+          // Enforce ownership again at the HTTP boundary; repository filtering is not the security boundary.
+          const ownedRows = rows.filter(row => row && typeof row === "object" && row.userId === identity.uid);
+          const hasMore = ownedRows.length > pageSize;
+          const page = ownedRows.slice(0, pageSize);
           const attempts = page.map(projectHistoryAttempt);
           const last = page[page.length - 1];
           const nextCursor = hasMore && last
