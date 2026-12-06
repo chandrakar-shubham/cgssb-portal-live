@@ -1,6 +1,7 @@
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const SUPPORTED_SINGLE_ANSWER_TYPES = new Set([
   "", "single", "single-choice", "mcq", "multiple-choice",
+  "matching", "assertion_reason", "multi_statement",
 ]);
 
 function assertJsonQuestionValue(value) {
@@ -87,7 +88,7 @@ function finiteRange(value, name, { min = 0, max = 100 } = {}) {
 }
 
 function validateScorableQuestion(question) {
-  const type = String(question.questionType || question.type || "single").toLowerCase();
+  const type = String(question.questionType || question.type || "single").trim().toLowerCase();
   if (!SUPPORTED_SINGLE_ANSWER_TYPES.has(type)) {
     throw trustedDefinitionError("UNSUPPORTED_QUESTION_TYPE", "TRUSTED_TEST_UNSUPPORTED_QUESTION_TYPE");
   }
