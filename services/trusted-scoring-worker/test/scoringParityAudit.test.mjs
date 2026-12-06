@@ -121,3 +121,29 @@ test("AUDIT: active App.tsx exam scoring diverges from trusted per-question scor
     netScore: trusted.netScore, maxScore: trusted.maxScore, negDeduction: trusted.negDeduction,
   });
 });
+
+
+test("AUDIT: App.tsx converts an explicit zero test-level marks value to the fallback 1", () => {
+  // Mirrors the active submit handler expressions in src/App.tsx.
+  const currentTest = { marksPerQuestion: 0, negativeMarksPerQuestion: 0 };
+  const appMarks = currentTest.marksPerQuestion || 1;
+  const appPenalty = currentTest.negativeMarksPerQuestion || 0;
+  const questions = [{ id: "q1", correctOption: "A" }];
+  const app = legacyAppScore({ questions, responses: { q1: "A" }, marksPerQuestion: appMarks, negativeMarksPerQuestion: appPenalty });
+  const trusted = scoreAttempt({ questions, responses: { q1: "A" }, defaultMarks: 0, defaultNegativeMarks: 0 });
+  assert.deepEqual(app, { netScore: 1, maxScore: 1, negDeduction: 0 });
+  assert.deepEqual({ netScore: trusted.netScore, maxScore: trusted.maxScore, negDeduction: trusted.negDeduction },
+    { netScore: 0, maxScore: 0, negDeduction: 0 });
+});
+
+test("AUDIT: App.tsx defaults omitted negative marks to zero while trusted definition defaults to one-third", () => {
+  // The active App.tsx handler uses (negativeMarksPerQuestion || 0).
+  // buildTrustedTestDefinition uses test-level marksPerQuestion / 3 when absent.
+  const question = { id: "q1", correctOption: "A" };
+  const app = legacyAppScore({ questions: [question], responses: { q1: "B" }, marksPerQuestion: 1, negativeMarksPerQuestion: 0 });
+  const trusted = scoreAttempt({ questions: [question], responses: { q1: "B" }, defaultMarks: 1, defaultNegativeMarks: 1 / 3 });
+  assert.equal(app.netScore, 0);
+  assert.equal(app.negDeduction, 0);
+  assert.equal(trusted.negDeduction, Number((1 / 3).toFixed(2)));
+  assert.notEqual(app.negDeduction, trusted.negDeduction);
+});
