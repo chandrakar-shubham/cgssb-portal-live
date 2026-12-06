@@ -5,6 +5,7 @@ import { MockTest, SeriesEnrollment, TestAttempt } from '../types';
 import { TestSeriesBundle } from '../data/bundleCatalog';
 import { findBundleBySlugOrId, getStoredBundles, syncBundlesFromFirestore } from '../utils/bundleStore';
 import { fetchMySeriesEnrollmentsFromFirestore } from '../firebase/firestoreService';
+import { isExamCheckpointCompatible } from '../app/examCheckpoint';
 import { calculateDaysRemaining, isUserPassActive } from '../utils/devicePassManager';
 
 export const getStudentSlug = (user?: { id: string; name?: string } | null): string => {
@@ -99,10 +100,9 @@ export const StudentTestsPage: React.FC<Props> = ({ tests, attempts = [], onStar
       const age = parsed?.updatedAt ? Math.max(0, Date.now() - Number(parsed.updatedAt)) : Infinity;
       const savedRemaining = Number(parsed?.secondsRemaining);
       const effectiveRemaining = savedRemaining - (Number.isFinite(age) ? Math.floor(age / 1000) : Infinity);
-      return parsed?.testId === test.id
-        && !!parsed?.sessionId
+      return !!parsed?.sessionId
+        && isExamCheckpointCompatible(parsed, test)
         && effectiveRemaining > 0
-        && Number(parsed?.questionCount) === Number(test.questionCount)
         && age < 1000 * 60 * 60 * 24 * 7;
     } catch (_) {
       return false;
@@ -139,7 +139,7 @@ export const StudentTestsPage: React.FC<Props> = ({ tests, attempts = [], onStar
     const savedRemaining = Number(checkpoint?.secondsRemaining);
     const effectiveRemaining = savedRemaining - (Number.isFinite(checkpointAge) ? Math.floor(checkpointAge / 1000) : Infinity);
     const hasLiveCheckpoint = !!checkpoint
-      && checkpoint.questionCount === currentTest.questionCount
+      && isExamCheckpointCompatible(checkpoint, currentTest)
       && effectiveRemaining > 0
       && checkpointAge < 1000 * 60 * 60 * 24 * 7;
     const completion = latestAttempt ? Number(latestAttempt.percentage || 0) : null;
