@@ -9,7 +9,7 @@ const baseAttempt = {
   testId: "test-1",
   score: 8,
   correctCount: 4,
-  responses: { q1: "A", q2: { answer: "B", internal: "must not leak" }, "../bad": "D" },
+  responses: { q1: "A", q2: { answer: "B", internal: "must not leak" }, qRogue: "D", "../bad": "D" },
   questionStatuses: { q1: "answered", q2: { status: "correct" }, "../bad": "correct" },
   sectorAnalysis: [{ subject: "Maths", score: 2, total: 1, internal: "must not leak" }],
   scoreBreakdown: {
