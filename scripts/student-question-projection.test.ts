@@ -71,6 +71,25 @@ for (const field of ['options', 'statements', 'pypAppearances', 'columnA', 'colu
 }
 assert.equal(containsForbiddenStudentField(projected), false, 'projected question contains forbidden nested fields');
 
+const malformedValues = toStudentQuestion({
+  id: 'q-values',
+  questionText: { answerKey: 'A' },
+  exams: [{ internalNotes: 'private' }],
+  subjects: ['Polity', { correctOption: 'B' }],
+  sourceIds: 'unexpected',
+  options: [{ label: 'A', text: { answerKey: 'A' }, textHindi: 'सुरक्षित' }],
+  statements: [{ id: { isCorrect: true }, text: 'Valid text', textHindi: { explanation: 'private' } }],
+  pypAppearances: [{ id: 'pyq-2', examName: 'CGPSC', year: { correctOption: 'A' }, shift: 'Morning' }],
+});
+assert.equal(malformedValues.questionText, undefined);
+assert.equal(malformedValues.exams, undefined);
+assert.equal(malformedValues.subjects, undefined);
+assert.equal(malformedValues.sourceIds, undefined);
+assert.deepEqual(malformedValues.options, [{ label: 'A', textHindi: 'सुरक्षित' }]);
+assert.deepEqual(malformedValues.statements, [{ text: 'Valid text' }]);
+assert.deepEqual(malformedValues.pypAppearances, [{ id: 'pyq-2', examName: 'CGPSC', shift: 'Morning' }]);
+assert.equal(containsForbiddenStudentField(malformedValues), false, 'malformed values contain forbidden fields');
+
 const many = toStudentQuestions([canonical, { ...canonical, id: 'q-2' }]);
 assert.equal(many.length, 2);
 assert.equal(many[1].id, 'q-2');
