@@ -109,15 +109,6 @@ export function parseTrustedAttemptReceipt(
       (raw.totalDurationSeconds as number) > 86400) {
     throw new Error('Trusted attempt receipt has out-of-range exam timing.');
   }
-  const expectedPercentage = (raw.maxScore as number) > 0
-    ? Number((((raw.score as number) / (raw.maxScore as number)) * 100).toFixed(2))
-    : 0;
-  const expectedAccuracy = (raw.attemptedCount as number) > 0
-    ? Number((((raw.correctCount as number) / (raw.attemptedCount as number)) * 100).toFixed(2))
-    : 0;
-  if (raw.percentage !== expectedPercentage || raw.accuracy !== expectedAccuracy) {
-    throw new Error('Trusted attempt receipt score percentages do not match its aggregate counts.');
-  }
   const markedForReviewCount = Object.values(questionStatuses).filter(status =>
     status === 'marked_for_review' || status === 'answered_and_marked',
   ).length;
@@ -137,6 +128,15 @@ export function parseTrustedAttemptReceipt(
       (raw.attemptedCount as number) + (raw.unattemptedCount as number) !== totalQuestions ||
       raw.markedForReviewCount !== markedForReviewCount) {
     throw new Error('Trusted attempt receipt violates exam count invariants.');
+  }
+  const expectedPercentage = (raw.maxScore as number) > 0
+    ? Number((((raw.score as number) / (raw.maxScore as number)) * 100).toFixed(2))
+    : 0;
+  const expectedAccuracy = (raw.attemptedCount as number) > 0
+    ? Number((((raw.correctCount as number) / (raw.attemptedCount as number)) * 100).toFixed(2))
+    : 0;
+  if (raw.percentage !== expectedPercentage || raw.accuracy !== expectedAccuracy) {
+    throw new Error('Trusted attempt receipt score percentages do not match its aggregate counts.');
   }
   return {
     id: raw.id as string,
