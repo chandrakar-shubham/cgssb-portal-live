@@ -6,6 +6,7 @@ import {
   type StudentQuestion,
 } from '../utils/studentQuestionProjection';
 import {
+  getPublishedStudentExamQuestionIds,
   resolvePublishedStudentExamQuestions,
   StudentExamResolutionError,
 } from './studentExamQuestionResolver';
@@ -20,8 +21,6 @@ export type StudentQuestionDocumentReader = (
   questionIds: readonly string[],
 ) => Promise<readonly StudentQuestionDocument[]>;
 
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
-
 /**
  * Fail-closed data path for the published student exam journey.
  * Reads only the explicit IDs assigned to the published test; it never
@@ -31,39 +30,8 @@ export async function loadPublishedStudentExamQuestions(
   test: Pick<MockTest, 'id' | 'isPublished' | 'sections' | 'questionCount'>,
   readDocuments: StudentQuestionDocumentReader,
 ): Promise<StudentQuestion[]> {
-  if (!test || typeof test !== 'object' || test.isPublished !== true) {
-    throw new StudentExamResolutionError('TEST_NOT_PUBLISHED', 'Only a published test can be loaded.');
-  }
-  if (
-    typeof test.id !== 'string' ||
-    !ID_PATTERN.test(test.id) ||
-    !Array.isArray(test.sections) ||
-    test.sections.length === 0 ||
-    !Number.isInteger(test.questionCount)
-  ) {
-    throw new StudentExamResolutionError('INVALID_TEST_DEFINITION', 'The published test definition is invalid.');
-  }
-
-  const orderedIds: string[] = [];
-  const assignedIds = new Set<string>();
-  for (const section of test.sections) {
-    if (!section || !Array.isArray(section.questionIds)) {
-      throw new StudentExamResolutionError('INVALID_TEST_DEFINITION', 'Every section must declare question IDs.');
-    }
-    for (const id of section.questionIds) {
-      if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
-        throw new StudentExamResolutionError('INVALID_QUESTION_ID', 'The test contains an invalid question ID.');
-      }
-      if (assignedIds.has(id)) {
-        throw new StudentExamResolutionError('DUPLICATE_TEST_QUESTION_ID', 'The test assigns a question more than once.');
-      }
-      assignedIds.add(id);
-      orderedIds.push(id);
-    }
-  }
-  if (orderedIds.length === 0 || orderedIds.length > 500 || test.questionCount !== orderedIds.length) {
-    throw new StudentExamResolutionError('QUESTION_COUNT_MISMATCH', 'The test count must match its explicit question IDs.');
-  }
+  // Share the exact same manifest validation as the Firestore-backed loader.
+  const orderedIds = getPublishedStudentExamQuestionIds(test);
 
   // A reader failure propagates. Empty/missing data is never converted to a fallback.
   const documents = await readDocuments(orderedIds);
