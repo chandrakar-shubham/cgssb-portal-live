@@ -144,3 +144,48 @@ test("preserves all canonical exam palette statuses in review receipts", async (
     q4: "marked_for_review", q5: "answered_and_marked",
   });
 });
+
+
+test("released review fails closed when breakdown contains an unassigned question ID", async () => {
+  const attempt = {
+    ...baseAttempt,
+    questionStatuses: { q1: "answered", q2: "unanswered" },
+    scoreBreakdown: {
+      rawScore: 2,
+      questionResults: [
+        { questionId: "q1", subject: "Maths", status: "correct", marks: 2, negativeMarks: 0, score: 2, correctOption: "A" },
+        { questionId: "rogueQuestion", subject: "Maths", status: "correct", marks: 2, negativeMarks: 0, score: 2, correctOption: "B" },
+      ],
+    },
+  };
+  const result = await loadAuthorizedAttemptReview({
+    uid: "student-1", attemptId: "attempt-1",
+    repository: { async loadAttemptForReview() {
+      return { attempt, releasePolicy: { mode: "manual", isReleased: true }, isAuthorizedAdmin: false };
+    } },
+  });
+  assert.equal(result.status, 503);
+  assert.equal(result.error, "ATTEMPT_REVIEW_UNAVAILABLE");
+  assert.equal(result.result, undefined);
+});
+
+test("released review fails closed when a question breakdown is missing", async () => {
+  const attempt = {
+    ...baseAttempt,
+    questionStatuses: { q1: "answered", q2: "unanswered" },
+    scoreBreakdown: {
+      rawScore: 2,
+      questionResults: [
+        { questionId: "q1", subject: "Maths", status: "correct", marks: 2, negativeMarks: 0, score: 2, correctOption: "A" },
+      ],
+    },
+  };
+  const result = await loadAuthorizedAttemptReview({
+    uid: "student-1", attemptId: "attempt-1",
+    repository: { async loadAttemptForReview() {
+      return { attempt, releasePolicy: { mode: "manual", isReleased: true }, isAuthorizedAdmin: false };
+    } },
+  });
+  assert.equal(result.status, 503);
+  assert.equal(result.error, "ATTEMPT_REVIEW_UNAVAILABLE");
+});
