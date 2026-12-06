@@ -359,3 +359,17 @@ test('rejects trusted history DTOs that smuggle unknown nested answer or analyti
     );
   }
 });
+
+
+test('accepts sparse sector analytics emitted by the Worker projection', async () => {
+  const client = createTrustedScoringClient({
+    baseUrl: 'https://worker.example', getIdToken: async () => 'token',
+    fetchImpl: async () => response({ ok: true, attempts: [{
+      id: 'attempt-sparse', userId: 'student-1', testId: 'test-1',
+      submittedAt: '2026-12-06T10:00:00Z',
+      sectorAnalysis: [{ subject: 'Maths', total: 2, score: 1.5 }],
+    }], nextCursor: null }),
+  });
+  const page = await client.listMyAttempts();
+  assert.deepEqual(page.attempts[0].sectorAnalysis, [{ subject: 'Maths', total: 2, score: 1.5 }]);
+});
