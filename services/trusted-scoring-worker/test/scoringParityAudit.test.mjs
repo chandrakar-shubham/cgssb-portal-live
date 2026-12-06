@@ -256,3 +256,31 @@ test("AUDIT: submission service emits trusted subject analytics using question-l
     { subject: "Science", total: 1, correct: 1, incorrect: 0, unattempted: 0, accuracy: 100, score: 1, maxScore: 1 },
   ]);
 });
+
+
+test("AUDIT: Worker subject labels diverge from the App taxonomy normalization", () => {
+  // src/app/examScoring.ts calls normalizeSubjectName(subject, question text).
+  // The Worker currently preserves any non-empty raw subject and uses
+  // "General" for a missing subject, so these examples intentionally pin
+  // the mismatch without changing candidate-facing analytics or scoring.
+  const questions = [
+    { id: "cg-alias", subject: "Chhattisgarh Special Knowledge", correctOption: "A" },
+    { id: "blank-subject", subject: "   ", correctOption: "B" },
+  ];
+  const result = scoreAttempt({
+    questions,
+    responses: { "cg-alias": "A", "blank-subject": "B" },
+    defaultMarks: 1,
+    defaultNegativeMarks: 0,
+  });
+
+  assert.deepEqual(
+    result.questionResults.map(item => item.subject),
+    ["Chhattisgarh Special Knowledge", "General"],
+  );
+  // Verified App normalizeSubjectName mappings for these exact inputs:
+  // "Chhattisgarh Special Knowledge" -> "Chhattisgarh General Studies"
+  // empty subject -> "Chhattisgarh General Studies"
+  assert.notEqual(result.questionResults[0].subject, "Chhattisgarh General Studies");
+  assert.notEqual(result.questionResults[1].subject, "Chhattisgarh General Studies");
+});
