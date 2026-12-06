@@ -197,7 +197,7 @@ test("catalog audit reports compatibility counts and safe issue codes without an
     tests: catalog,
     questions: [
       ...questions,
-      { id: "q1-structured", questionType: "matching", correctOption: "A", explanation: "secret explanation" },
+      { id: "q1-structured", questionType: "essay", correctOption: "A", explanation: "secret explanation" },
     ],
   });
 
@@ -254,7 +254,7 @@ test("catalog audit maps validation failures to stable typed issue codes", () =>
     [definition, [...questions, { id: "q1", correctOption: "B" }], "DUPLICATE_CANONICAL_QUESTION_IDS"],
     [definition, [{ id: "q1", correctOption: "A", marks: 101 }, questions[1]], "INVALID_QUESTION_MARKS"],
     [definition, [{ id: "q1", correctOption: "A", negativeMarks: 101 }, questions[1]], "INVALID_QUESTION_NEGATIVE_MARKS"],
-    [definition, [{ id: "q1", questionType: "matching", correctOption: "A" }, questions[1]], "UNSUPPORTED_QUESTION_TYPE"],
+    [definition, [{ id: "q1", questionType: "essay", correctOption: "A" }, questions[1]], "UNSUPPORTED_QUESTION_TYPE"],
     [definition, [{ id: "q1", correctOption: "E" }, questions[1]], "INVALID_CORRECT_OPTION"],
   ];
 
@@ -275,7 +275,7 @@ test("catalog issue totals reconcile exactly with per-test issue codes", () => {
       { ...definition, id: 42 },
     ],
     questions: [
-      { id: "q1", questionType: "matching", correctOption: "A" },
+      { id: "q1", questionType: "essay", correctOption: "A" },
       questions[1],
     ],
   });
