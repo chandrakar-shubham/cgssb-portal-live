@@ -139,21 +139,18 @@ The compatibility implementation and regression suite passed both workflows on c
 Verified in that run: Worker security tests, trusted student journey tests, Firestore emulator authorization tests, TypeScript validation, read-bound guards, 5k/7.5k/10k promotion guards, and production bundle build/artifact integrity. These are CI and emulator checks; they are not a live Firebase integration, Worker deployment, or authenticated 10,000-student load test.
 
 
-## Subject taxonomy parity audit — 2026-12-06
+## Shared subject taxonomy parity — 2026-12-06
 
-A direct comparison of the active App and trusted Worker found a subject-analytics compatibility gap. The App's `calculateExamScore` calls `normalizeSubjectName(q.subject, questionText)` from `src/utils/taxonomyMigration.ts`; the Worker currently keeps a non-empty raw `question.subject` and substitutes `General` for a blank subject.
+The previous audit found that the App normalized subject aliases and blank values while the Worker persisted raw labels. This caused the same submitted questions to be split into different subject analytics.
 
-Verified examples:
-- `Chhattisgarh Special Knowledge` is normalized by the App to `Chhattisgarh General Studies`, while the Worker retains `Chhattisgarh Special Knowledge`.
-- An empty/whitespace subject is normalized by the App to `Chhattisgarh General Studies`, while the Worker emits `General`.
-- In the trusted submission service, these become two separate persisted `sectorAnalysis` entries; the App combines them under one normalized subject.
+The canonical, dependency-free implementation now lives in `shared/subjectTaxonomy.mjs`:
+- `src/utils/taxonomyMigration.ts` imports and re-exports the shared function, so App scoring and legacy taxonomy migration keep their existing API.
+- `services/trusted-scoring-worker/src/scoring.mjs` imports the same function and supplies the question's Hindi/English text plus topic metadata as classification context.
+- The Worker therefore normalizes raw aliases, context-sensitive combined subjects, and blank subjects using the same rules as App scoring.
+- Pure scoring and actual `submitTrustedAttempt` persistence tests now assert that `Chhattisgarh Special Knowledge` and a blank subject both become `Chhattisgarh General Studies`, and aggregate into one persisted sector.
 
-Regression coverage now exists at both the pure Worker scoring level and the actual `submitTrustedAttempt` service/persistence boundary. The tests intentionally document the mismatch and do not change candidate-visible results.
+This is a label/taxonomy parity correction only. It does not change marks, negative marking, candidate score, question selection, historical attempts, or existing persisted records. Historical records are not rewritten. Other known scoring-policy differences remain separate release blockers and still require assessment-owner approval.
 
-**Cutover implication:** subject aggregation is not yet compatible. Before activation, the project needs one approved, shared taxonomy contract (including context-sensitive combined-subject handling and blank-subject fallback), used consistently by App scoring, Worker question results, and persisted subject analytics. Do not apply an ad-hoc label map or silently rewrite historical attempts. The existing assessment-owner scoring-policy gate remains separate and still applies.
+The shared module is intentionally plain ESM with no browser, Firebase, or Worker dependencies so both runtimes execute the exact same implementation. CI must verify both TypeScript/Vite import resolution and Worker runtime tests before this change is considered complete.
 
-The audit test commit `db7a1243a8b87af078b2b90b2333a026474fa920` passed both CI workflows:
-- [CGSSB Firebase Spark CI](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47658776787) — success.
-- [Build Integrity & Verification](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47658776873) — success.
-
-The follow-up service-level regression test is in commit `3c9424d2640f45bfbb831ee4da491281b12b290c`; its CI result is pending. No production scoring behavior, attempt data, Firestore rules, or deployment has been changed.
+No production deployment, Firestore rules change, or data migration was performed.
