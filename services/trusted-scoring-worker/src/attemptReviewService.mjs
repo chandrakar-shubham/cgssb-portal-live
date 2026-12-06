@@ -78,28 +78,46 @@ function projectAttemptReceipt(attempt) {
   return result;
 }
 
-function projectScoreBreakdown(value) {
-  if (!value || typeof value !== "object" || !Array.isArray(value.questionResults)) return null;
-  const questionResults = value.questionResults.map(item => {
-    if (!item || typeof item !== "object") return null;
-    const projected = {};
-    for (const field of [
-      "questionId", "subject", "status", "marks", "negativeMarks", "score",
-      "correctOption", "explanation", "explanationHindi",
-    ]) {
-      if (!Object.prototype.hasOwnProperty.call(item, field)) continue;
-      const fieldValue = item[field];
-      if (field === "correctOption" && ["A", "B", "C", "D"].includes(fieldValue)) {
-        projected[field] = fieldValue;
-      } else if ((field === "explanation" || field === "explanationHindi") &&
-          typeof fieldValue === "string") {
-        projected[field] = fieldValue.slice(0, 12000);
-      } else if (["questionId", "subject", "status", "marks", "negativeMarks", "score"].includes(field)) {
-        projected[field] = fieldValue;
-      }
+function projectScoreBreakdown(value, allowedQuestionIds) {
+  if (!value || typeof value !== "object" || !Array.isArray(value.questionResults) ||
+      value.questionResults.length !== allowedQuestionIds.size) {
+    throw new TypeError("released review breakdown is incomplete");
+  }
+  const questionResults = [];
+  const seen = new Set();
+  for (const item of value.questionResults) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        typeof item.questionId !== "string" || !allowedQuestionIds.has(item.questionId) ||
+        seen.has(item.questionId) ||
+        !["correct", "incorrect", "unattempted"].includes(item.status) ||
+        typeof item.subject !== "string" ||
+        !Number.isFinite(item.marks) || !Number.isFinite(item.negativeMarks) ||
+        !Number.isFinite(item.score) ||
+        !["A", "B", "C", "D"].includes(item.correctOption) ||
+        (item.explanation !== undefined && typeof item.explanation !== "string") ||
+        (item.explanationHindi !== undefined && typeof item.explanationHindi !== "string")) {
+      throw new TypeError("released review breakdown contains an invalid question result");
     }
-    return projected;
-  }).filter(Boolean);
+    seen.add(item.questionId);
+    questionResults.push({
+      questionId: item.questionId,
+      subject: item.subject.slice(0, 120),
+      status: item.status,
+      marks: item.marks,
+      negativeMarks: item.negativeMarks,
+      score: item.score,
+      correctOption: item.correctOption,
+      ...(item.explanation !== undefined ? { explanation: item.explanation.slice(0, 12000) } : {}),
+      ...(item.explanationHindi !== undefined ? { explanationHindi: item.explanationHindi.slice(0, 12000) } : {}),
+    });
+  }
+  if (seen.size !== allowedQuestionIds.size ||
+      [...allowedQuestionIds].some(questionId => !seen.has(questionId))) {
+    throw new TypeError("released review breakdown does not match assigned questions");
+  }
+  if (value.rawScore !== undefined && !Number.isFinite(value.rawScore)) {
+    throw new TypeError("released review raw score is invalid");
+  }
   return {
     ...(Number.isFinite(value.rawScore) ? { rawScore: value.rawScore } : {}),
     questionResults,
@@ -148,7 +166,7 @@ export async function loadAuthorizedAttemptReview({ uid, attemptId, repository, 
 
     const result = projectAttemptReceipt(attempt);
     if (policy.canViewSolutions === true) {
-      const scoreBreakdown = projectScoreBreakdown(attempt.scoreBreakdown);
+      const scoreBreakdown = projectScoreBreakdown(attempt.scoreBreakdown, new Set(Object.keys(result.questionStatuses || {})));
       if (scoreBreakdown) result.scoreBreakdown = scoreBreakdown;
     }
     return {
