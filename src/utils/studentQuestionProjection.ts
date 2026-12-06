@@ -91,6 +91,11 @@ export function toStudentQuestion(question: Question | Record<string, unknown>):
     if (!Object.prototype.hasOwnProperty.call(source, field)) continue;
 
     const value = source[field];
+    // These fields are structured arrays. A malformed object/string must not
+    // bypass the nested allowlist via the scalar fallback below.
+    const structuredArrayField = ['options', 'pypAppearances', 'statements', 'columnA', 'columnB'].includes(field);
+    if (structuredArrayField && !Array.isArray(value)) continue;
+
     // Nested objects need their own allowlists: copying `options`, `statements`,
     // or matching columns wholesale could leak answer markers added by future
     // importers even when the top-level question fields are safe.
