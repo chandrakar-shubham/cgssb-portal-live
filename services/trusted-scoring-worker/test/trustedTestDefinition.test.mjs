@@ -132,8 +132,8 @@ test("rejects duplicate canonical IDs", () => {
   }), /canonical question IDs are not unique/);
 });
 
-test("rejects question types without an approved single-answer scoring contract", () => {
-  for (const questionType of ["matching", "assertion_reason", "multi_statement", "essay"]) {
+test("rejects question types without a single A-D response contract", () => {
+  for (const questionType of ["essay", "multiple_correct", "drag_and_drop"]) {
     assert.throws(() => buildTrustedTestDefinition({
       test: definition,
       questions: [{ id: "q1", questionType, correctOption: "A" }, questions[1]],
@@ -162,6 +162,16 @@ test("rejects malformed per-question scoring values before scoring", () => {
       test: definition,
       questions: [question, questions[1]],
     }), /invalid trusted test question/);
+  }
+});
+
+test("accepts structured display formats whose renderer records one A-D option", () => {
+  for (const questionType of ["matching", "assertion_reason", "multi_statement"]) {
+    const result = buildTrustedTestDefinition({
+      test: { ...definition, sections: [{ id: "s1", questionIds: ["q1"] }], questionCount: 1 },
+      questions: [{ id: "q1", questionType, correctOption: "B" }],
+    });
+    assert.deepEqual(result.questionIds, ["q1"]);
   }
 });
 
