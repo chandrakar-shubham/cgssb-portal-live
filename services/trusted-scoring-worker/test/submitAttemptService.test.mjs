@@ -256,3 +256,28 @@ test("rejects palette status that conflicts with the submitted answer", async ()
   assert.equal(result.error, "QUESTION_STATUS_RESPONSE_MISMATCH");
   assert.equal(repository.records.size, 0);
 });
+
+
+test("rejects responses for question IDs outside the published test", async () => {
+  const repository = makeRepository();
+  const result = await submitTrustedAttempt({
+    uid: "student-1",
+    submission: { ...submission, responses: { ...submission.responses, rogueQuestion: "D" } },
+    repository,
+  });
+  assert.equal(result.status, 400);
+  assert.equal(result.error, "UNASSIGNED_QUESTION_RESPONSE");
+  assert.equal(repository.records.size, 0);
+});
+
+test("rejects palette statuses for question IDs outside the published test", async () => {
+  const repository = makeRepository();
+  const result = await submitTrustedAttempt({
+    uid: "student-1",
+    submission: { ...submission, questionStatuses: { q1: "answered", rogueQuestion: "unanswered" } },
+    repository,
+  });
+  assert.equal(result.status, 400);
+  assert.equal(result.error, "UNASSIGNED_QUESTION_STATUS");
+  assert.equal(repository.records.size, 0);
+});
