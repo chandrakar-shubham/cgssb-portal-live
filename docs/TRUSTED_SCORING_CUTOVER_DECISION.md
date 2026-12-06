@@ -129,3 +129,11 @@ The trusted path now allows these three types under that exact contract:
 This does **not** claim support for true multi-select matching, free-text answers, drag-and-drop, or question-specific partial-credit algorithms. If a future question format changes the response shape or grading semantics, it must receive a separate versioned contract and tests before being enabled.
 
 No candidate scoring formula, marks/penalty default, zero semantics, rounding, or subject aggregation policy was changed. The assessment-owner decision gate remains in force.
+
+### CI verification for structured question presentation support
+
+The compatibility implementation and regression suite passed both workflows on commit `7aaf7260cac3ea0534c1685f9ac674aaa5e85739`:
+- [CGSSB Firebase Spark CI](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47650750793) — success.
+- [Build Integrity & Verification](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47650750799) — success.
+
+Verified in that run: Worker security tests, trusted student journey tests, Firestore emulator authorization tests, TypeScript validation, read-bound guards, 5k/7.5k/10k promotion guards, and production bundle build/artifact integrity. These are CI and emulator checks; they are not a live Firebase integration, Worker deployment, or authenticated 10,000-student load test.
