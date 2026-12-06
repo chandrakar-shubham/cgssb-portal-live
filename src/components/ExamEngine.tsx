@@ -74,10 +74,28 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
       const parsed = JSON.parse(raw);
       if (!parsed || parsed.testId !== test.id) return null;
 
-      // Reject legacy checkpoints created with an incomplete question set.
-      // This prevents a previous 16-question session from contaminating a
-      // now-correct 98-question paper.
-      if (parsed.questionCount !== questions.length) return null;
+      // A checkpoint is valid only for the exact ordered question set.
+      // Matching counts alone is insufficient: an edited test can keep the
+      // same count while changing question IDs, which would misapply answers.
+      const expectedQuestionIds = questions.map(question => question.id);
+      const savedQuestionIds = Array.isArray(parsed.questionIds)
+        ? parsed.questionIds.map(String)
+        : [];
+      if (
+        parsed.questionCount !== expectedQuestionIds.length ||
+        savedQuestionIds.length !== expectedQuestionIds.length ||
+        savedQuestionIds.some((id: string, index: number) => id !== expectedQuestionIds[index])
+      ) return null;
+
+      // Reject malformed navigation coordinates instead of restoring an
+      // impossible question/section position.
+      if (
+        !Number.isInteger(parsed.currentSectionIndex) ||
+        parsed.currentSectionIndex < 0 ||
+        parsed.currentSectionIndex >= Math.max(test.sections.length, 1) ||
+        !Number.isInteger(parsed.currentQuestionIndex) ||
+        parsed.currentQuestionIndex < 0
+      ) return null;
 
       // A checkpoint is a snapshot, not a pause in wall-clock exam time.
       // Consume elapsed time since the last checkpoint before restoring it.
@@ -311,6 +329,11 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
   const mockQuestionUniqueId = `MOCK-${test.id.replace('test-', '').toUpperCase()}-Q${String(overallMockIndex).padStart(2, '0')}`;
   const activeAppearances = activeQuestion?.pypAppearances || (activeQuestion?.pypSource ? [{ examName: activeQuestion.pypSource, year: 2022 }] : []);
 
+  // Always submit the latest rendered answer state when the timer expires.
+  // The countdown interval intentionally does not restart on every answer, so
+  // it must call through a ref rather than capture the first render's closure.
+  const finalSubmitRef = useRef<() => void>(() => {});
+
   // Timer Tick & Auto-submit
   useEffect(() => {
     if (!isTimerRunning) return;
@@ -320,7 +343,8 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
         if (prev <= 1) {
           clearInterval(interval);
           setIsTimerRunning(false);
-          handleAutoSubmit();
+          setIsTimeOutModal(true);
+          setTimeout(() => finalSubmitRef.current(), 2500);
           return 0;
         }
         return prev - 1;
@@ -329,13 +353,6 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
 
     return () => clearInterval(interval);
   }, [isTimerRunning]);
-
-  const handleAutoSubmit = () => {
-    setIsTimeOutModal(true);
-    setTimeout(() => {
-      doFinalSubmit();
-    }, 2500);
-  };
 
   const doFinalSubmit = async () => {
     if (isSubmitting) return;
@@ -364,6 +381,10 @@ export const ExamEngine: React.FC<ExamEngineProps> = ({
       setIsTimeOutModal(false);
     }
   };
+
+  // Refresh the callback after every render so timeout submission sees the
+  // latest responses, question statuses, timer value and submission handler.
+  finalSubmitRef.current = doFinalSubmit;
 
   // Status computation for active question when visiting
   const selectQuestion = (qIndex: number) => {
