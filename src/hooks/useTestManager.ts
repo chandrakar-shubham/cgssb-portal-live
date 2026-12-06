@@ -11,18 +11,55 @@ import {
 
 export function useTestManager(enabled = true) {
   const [tests, setTests] = useState<MockTest[]>([]);
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const retryLoadTests = useCallback(() => {
+    setCatalogError(null);
+    setCatalogState('loading');
+    setRetryToken(token => token + 1);
+  }, []);
 
   // Admin needs the full realtime catalog; students receive only bounded published tests.
+  // Keep an intentional empty catalogue distinct from a failed Firestore request.
   useEffect(() => {
+    let active = true;
+    setCatalogState('loading');
+    setCatalogError(null);
+
+    const handleError = (error: unknown) => {
+      if (!active) return;
+      const message = error instanceof Error ? error.message : String(error);
+      setCatalogError(message);
+      setCatalogState('error');
+    };
+
     if (!enabled) {
-      fetchPublishedTestsFromFirestore(200).then(setTests).catch(() => setTests([]));
-      return;
+      fetchPublishedTestsFromFirestore(200)
+        .then(items => {
+          if (!active) return;
+          setTests(items);
+          setCatalogState('ready');
+        })
+        .catch(handleError);
+      return () => { active = false; };
     }
-    const unsubscribe = subscribeToTests((firestoreTests) => {
-      setTests(firestoreTests);
-    });
-    return () => unsubscribe();
-  }, [enabled]);
+
+    const unsubscribe = subscribeToTests(
+      firestoreTests => {
+        if (!active) return;
+        setTests(firestoreTests);
+        setCatalogError(null);
+        setCatalogState('ready');
+      },
+      handleError,
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [enabled, retryToken]);
 
   // Listen for local broadcast test updates
   useEffect(() => {
@@ -108,6 +145,9 @@ export function useTestManager(enabled = true) {
   return {
     tests,
     setTests,
+    catalogState,
+    catalogError,
+    retryLoadTests,
     addTest,
     updateTest,
     deleteTest,
