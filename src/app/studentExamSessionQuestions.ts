@@ -9,6 +9,7 @@ import {
   type StudentQuestion,
 } from '../utils/studentQuestionProjection';
 import {
+  getPublishedStudentExamQuestionIds,
   resolvePublishedStudentExamQuestions,
   StudentExamResolutionError,
 } from './studentExamQuestionResolver';
@@ -36,16 +37,10 @@ export async function loadPublishedStudentExamQuestions(
 ): Promise<StudentQuestion[]> {
   const firestore = options.firestore === undefined ? db : options.firestore;
   const readDocuments = options.readDocuments || fetchStudentQuestionDocumentsByIds;
-  const ids = (test?.sections || []).flatMap(section =>
-    Array.isArray(section.questionIds) ? section.questionIds : [],
-  );
 
-  if (ids.length === 0) {
-    throw new StudentExamResolutionError(
-      'INVALID_TEST_DEFINITION',
-      'Published student exams must declare explicit question IDs.',
-    );
-  }
+  // Reject unpublished, malformed, duplicate, or incomplete manifests before
+  // issuing any Firestore request, including requests to the safe projection.
+  const ids = getPublishedStudentExamQuestionIds(test);
 
   const documents = await readDocuments(firestore, ids);
   const projectedQuestions = documents.map(({ id, data }) => {
