@@ -4,6 +4,7 @@ import { buildTrustedReviewQuestions, type TrustedReviewQuestion, type TrustedRe
 import { parseTrustedAttemptReceipt } from './trustedAttemptReceipt';
 import { isTrustedScoringFeatureEnabled, type TrustedScoringIdentity, type TrustedScoringRuntimeConfig } from './trustedScoringFeatureGate';
 import type { TrustedAttemptReview } from '../services/trustedScoringClient';
+import type { StudentQuestion } from '../utils/studentQuestionProjection';
 
 export interface TrustedAttemptReviewInput {
   test: MockTest;
@@ -12,6 +13,7 @@ export interface TrustedAttemptReviewInput {
   config: TrustedScoringRuntimeConfig;
   client: { getAttemptReview(attemptId: string): Promise<TrustedAttemptReview> };
   readQuestions?: StudentExamQuestionReader;
+  preloadedQuestions?: readonly StudentQuestion[];
 }
 
 /**
@@ -52,9 +54,11 @@ export async function loadTrustedAttemptReview(input: TrustedAttemptReviewInput)
     clientAttemptId: receipt.submissionId,
   });
 
-  const questions = await loadPublishedStudentExamQuestions(input.test, {
-    readDocuments: input.readQuestions,
-  });
+  const questions = input.preloadedQuestions
+    ? [...input.preloadedQuestions]
+    : await loadPublishedStudentExamQuestions(input.test, {
+        readDocuments: input.readQuestions,
+      });
   const payload = {
     canViewSolutions: review.canViewSolutions,
     attempt: {
