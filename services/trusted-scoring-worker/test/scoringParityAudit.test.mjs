@@ -204,3 +204,55 @@ test("AUDIT: legacy maxScore preserves input precision while Worker rounds aggre
   assert.equal(trusted.maxScore, 1);
   assert.notEqual(app.maxScore, trusted.maxScore);
 });
+
+
+test("AUDIT: submission service emits trusted subject analytics using question-level scoring", async () => {
+  const { submitTrustedAttempt } = await import("../src/submitAttemptService.mjs");
+  const testDefinition = {
+    id: "analytics-test",
+    title: "Analytics parity",
+    category: "CGSSB",
+    isPublished: true,
+    questionCount: 3,
+    durationMinutes: 30,
+    marksPerQuestion: 2,
+    negativeMarksPerQuestion: 0.5,
+    sections: [{ id: "section-1", questionIds: ["history-1", "history-2", "science-1"] }],
+  };
+  const questions = [
+    { id: "history-1", subject: "History", correctOption: "A", marks: 1, negativeMarks: 0.25 },
+    { id: "history-2", subject: "History", correctOption: "B", marks: 1, negativeMarks: 0.25 },
+    { id: "science-1", subject: "Science", correctOption: "C", marks: 1, negativeMarks: 0.25 },
+  ];
+  let savedAttempt;
+  const repository = {
+    async findAttemptByIdempotencyKey() { return null; },
+    async loadPublishedTest() { return testDefinition; },
+    async authorizeAttempt() { return true; },
+    async loadStudentProfile(uid) { return { id: uid, name: "Synthetic student" }; },
+    async loadCanonicalQuestions(ids) { return questions.filter(question => ids.includes(question.id)); },
+    async commitAttemptAtomically({ attempt }) {
+      savedAttempt = attempt;
+      return { kind: "created", result: attempt };
+    },
+  };
+  const result = await submitTrustedAttempt({
+    uid: "student-analytics",
+    submission: {
+      testId: "analytics-test",
+      clientAttemptId: "analytics-submission",
+      timeTakenSeconds: 120,
+      responses: { "history-1": "D", "history-2": "D", "science-1": "C" },
+      questionStatuses: {},
+    },
+    repository,
+    now: Date.parse("2026-12-06T00:00:00.000Z"),
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(savedAttempt.score, 0.5);
+  assert.deepEqual(savedAttempt.sectorAnalysis, [
+    { subject: "History", total: 2, correct: 0, incorrect: 2, unattempted: 0, accuracy: 0, score: 0, maxScore: 2 },
+    { subject: "Science", total: 1, correct: 1, incorrect: 0, unattempted: 0, accuracy: 100, score: 1, maxScore: 1 },
+  ]);
+});
