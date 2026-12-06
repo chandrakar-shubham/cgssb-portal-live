@@ -102,3 +102,16 @@ The current PR head at the time of this audit is `683fd2b27be83bcb510df9a5adca9b
 The isolated student-safe projection path now applies explicit top-level and nested allowlists. It validates nested option, statement, matching-column and PYQ appearance fields; validates scalar string/number fields and string arrays; and rejects malformed structured values rather than copying them. Regression tests cover nested answer-key/internal-field injection and malformed value types. The shared published-test manifest resolver rejects unpublished tests, invalid/duplicate question IDs, and question-count mismatches before any projection reads. The isolated loader and trusted review/submission orchestration tests pass in CI.
 
 These are isolated components and CI tests only. The active `src/App.tsx` start/submit flow still uses `loadExamSessionQuestions` against canonical `questions` and browser-side `calculateExamScore`. The student-safe loader is not yet wired into that live flow. The Worker compatibility guard currently accepts only MCQ questions; matching, assertion/reason and multi-statement scoring parity remains unimplemented. Do not tighten canonical-question Firestore reads or switch the live loader/submission handler until those integrations and all release gates above are complete.
+
+## Client/Worker question-type preflight parity — 2026-12-06
+
+The isolated student-client compatibility guard previously accepted only the literal `mcq` type, while the Worker scorer accepted the verified single-answer aliases `single`, `single-choice`, `mcq`, `multiple-choice`, and the legacy empty type. This could reject a valid single-answer test before submission even though the Worker could score it.
+
+- Updated `src/app/trustedScoringCompatibility.ts` to use the same normalized alias set as the Worker (case-insensitive).
+- Added integrated trusted-journey regression coverage for all accepted aliases, including uppercase `MCQ`.
+- Structured types (`matching`, `assertion_reason`, `multi_statement`) remain rejected before submission; this change does not invent their grading semantics.
+- Both workflows passed on commit `82a0299b91d261ae6b9b118b2cea2c16d744c9c3`:
+  - [CGSSB Firebase Spark CI #934](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47649466873)
+  - [Build Integrity & Verification #1287](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47649466887)
+
+This is a preflight compatibility correction only. The active `App.tsx` submission path remains browser-scored; the trusted Worker is not deployed or enabled. Assessment-owner scoring policy, full question-type parity, non-production Firestore integration, and end-to-end authenticated load testing remain release blockers.
