@@ -185,7 +185,7 @@ test("HTTP attempt history sanitizes nested response, status, and analytics proj
   });
   record.result.responses = { q1: "A", leakedAnswer: "D", nested: { correctOption: "B" } };
   record.result.questionStatuses = {
-    q1: "answered", q2: "unanswered", leaked: "answer_key_exposed",
+    q1: "answered", q2: "unanswered", q3: "markedForReview", leaked: "answer_key_exposed",
   };
   record.result.sectorAnalysis = [{
     subject: "Maths", total: 2, correct: 1, score: 1.5,
@@ -204,6 +204,7 @@ test("HTTP attempt history sanitizes nested response, status, and analytics proj
   const attempt = body.attempts[0];
   assert.deepEqual(attempt.responses, { q1: "A" });
   assert.deepEqual(attempt.questionStatuses, { q1: "answered", q2: "unanswered" });
+  assert.equal("q3" in attempt.questionStatuses, false, "legacy palette aliases must not escape the canonical history DTO");
   assert.deepEqual(attempt.sectorAnalysis, [{
     subject: "Maths", total: 2, correct: 1, score: 1.5,
   }]);
