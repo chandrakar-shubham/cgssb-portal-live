@@ -311,6 +311,16 @@ test("history endpoint rejects malformed cursors and oversized pages", async () 
     headers: { authorization: "Bearer synthetic-firebase-token" },
   }), { FIREBASE_PROJECT_ID: "synthetic-project" });
   assert.equal(oversized.status, 400);
+  const hugeCursor = await journeyWorker.fetch(new Request(
+    "https://worker.example/v1/attempts?cursor=" + "x".repeat(2049),
+    { headers: { authorization: "Bearer synthetic-firebase-token" } },
+  ), { FIREBASE_PROJECT_ID: "synthetic-project" });
+  assert.equal(hugeCursor.status, 400);
+  const duplicateLimit = await journeyWorker.fetch(new Request(
+    "https://worker.example/v1/attempts?limit=10&limit=20",
+    { headers: { authorization: "Bearer synthetic-firebase-token" } },
+  ), { FIREBASE_PROJECT_ID: "synthetic-project" });
+  assert.equal(duplicateLimit.status, 400);
 });
 
 test("history endpoint requires authentication", async () => {
