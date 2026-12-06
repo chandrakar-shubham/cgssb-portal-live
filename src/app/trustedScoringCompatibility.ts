@@ -2,10 +2,13 @@ import type { MockTest } from '../types';
 import type { StudentQuestion } from '../utils/studentQuestionProjection';
 
 /**
- * Current Worker scorer supports only single-answer MCQs with A-D options.
- * Unsupported question families must be rejected before a submission is sent;
- * otherwise a student could finish an exam that the server cannot score.
+ * Keep the browser preflight aligned with the Worker’s explicit single-answer
+ * aliases. Structured question families remain blocked until their grading
+ * semantics are approved and implemented server-side.
  */
+const TRUSTED_SINGLE_ANSWER_TYPES = new Set([
+  '', 'single', 'single-choice', 'mcq', 'multiple-choice',
+]);
 export function assertTrustedScoringQuestionCompatibility(
   test: Pick<MockTest, 'questionCount' | 'sections'>,
   questions: readonly StudentQuestion[],
@@ -21,8 +24,8 @@ export function assertTrustedScoringQuestionCompatibility(
   }
   for (const id of ids) {
     const question = byId.get(id)!;
-    const type = question.questionType || question.type || 'mcq';
-    if (type !== 'mcq') {
+    const type = String(question.questionType || question.type || 'mcq').toLowerCase();
+    if (!TRUSTED_SINGLE_ANSWER_TYPES.has(type)) {
       throw new Error('This test contains question types not yet supported by trusted scoring.');
     }
     if (!Array.isArray(question.options) || question.options.length < 2 || question.options.length > 4) {
