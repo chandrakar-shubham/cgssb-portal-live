@@ -34,9 +34,46 @@ function validateHistoryAttempt(value: unknown): Record<string, unknown> {
       typeof attempt.submittedAt !== 'string' || !Number.isFinite(Date.parse(attempt.submittedAt))) {
     throw new TrustedScoringApiError('Trusted history contains an invalid attempt.', 502, 'INVALID_RESPONSE');
   }
-  if (Object.prototype.hasOwnProperty.call(attempt, 'scoreBreakdown') ||
-      Object.prototype.hasOwnProperty.call(attempt, 'correctOption')) {
-    throw new TrustedScoringApiError('Trusted history exposed solution data.', 502, 'INVALID_RESPONSE');
+
+  // Treat nested history data as untrusted too. A top-level allowlist alone
+  // must not let a compromised/misconfigured Worker smuggle arbitrary fields.
+  const validateMap = (field: 'responses' | 'questionStatuses') => {
+    if (!Object.prototype.hasOwnProperty.call(attempt, field)) return;
+    const entries = copyPlainDataRecord(attempt[field], `Trusted history ${field}`);
+    if (Object.keys(entries).length > 500) {
+      throw new TrustedScoringApiError('Trusted history contains too many question entries.', 502, 'INVALID_RESPONSE');
+    }
+    for (const [questionId, entry] of Object.entries(entries)) {
+      if (!ID_PATTERN.test(questionId)) {
+        throw new TrustedScoringApiError('Trusted history contains an invalid question ID.', 502, 'INVALID_RESPONSE');
+      }
+      if (field === 'responses' && !ANSWERS.has(entry as string | null)) {
+        throw new TrustedScoringApiError('Trusted history contains an invalid answer value.', 502, 'INVALID_RESPONSE');
+      }
+      if (field === 'questionStatuses' && !PALETTE_STATUSES.has(entry as string)) {
+        throw new TrustedScoringApiError('Trusted history contains an invalid question status.', 502, 'INVALID_RESPONSE');
+      }
+    }
+  };
+  validateMap('responses');
+  validateMap('questionStatuses');
+
+  if (Object.prototype.hasOwnProperty.call(attempt, 'sectorAnalysis')) {
+    if (!Array.isArray(attempt.sectorAnalysis) || attempt.sectorAnalysis.length > 500) {
+      throw new TrustedScoringApiError('Trusted history contains invalid sector analysis.', 502, 'INVALID_RESPONSE');
+    }
+    const allowedSectorFields = new Set([
+      'subject', 'total', 'correct', 'incorrect', 'unattempted', 'accuracy', 'score', 'maxScore',
+    ]);
+    for (const item of attempt.sectorAnalysis) {
+      const sector = copyPlainDataRecord(item, 'A trusted history sector');
+      if (Object.keys(sector).some(key => !allowedSectorFields.has(key)) ||
+          typeof sector.subject !== 'string' || !sector.subject.trim() ||
+          ['total', 'correct', 'incorrect', 'unattempted', 'accuracy', 'score', 'maxScore']
+            .some(key => typeof sector[key] !== 'number' || !Number.isFinite(sector[key]))) {
+        throw new TrustedScoringApiError('Trusted history contains invalid sector analysis.', 502, 'INVALID_RESPONSE');
+      }
+    }
   }
   return attempt;
 }
