@@ -60,7 +60,9 @@ export async function submitAndLoadTrustedAttemptReview(
   // Validate the exact student-safe question set and scorer compatibility before
   // creating a billable/visible server attempt. Missing projections must never
   // strand a student with a submitted score but no reviewable exam content.
-  const studentQuestions = await loadPublishedStudentExamQuestions(input.test);
+  const studentQuestions = await loadPublishedStudentExamQuestions(input.test, {
+    ...(input.readQuestions ? { firestore: null, readDocuments: input.readQuestions } : {}),
+  });
   assertTrustedScoringQuestionCompatibility(input.test, studentQuestions);
 
   const submitted = await submitTrustedExamAttempt({
