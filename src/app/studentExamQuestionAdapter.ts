@@ -1,6 +1,7 @@
 import type { MockTest } from '../types';
 import {
   containsForbiddenStudentField,
+  stableSerializeProjection,
   toStudentQuestion,
   type StudentQuestion,
 } from '../utils/studentQuestionProjection';
@@ -99,7 +100,15 @@ export async function loadPublishedStudentExamQuestions(
     if (containsForbiddenStudentField(document.data)) {
       throw new StudentExamResolutionError('UNSAFE_STUDENT_QUESTION', 'Projection contains answer-key or internal fields.');
     }
-    projected.push(toStudentQuestion({ ...document.data, id: document.id }));
+    const source = { ...document.data, id: document.id };
+    const safe = toStudentQuestion(source);
+    // Schema drift must stop the exam load rather than be silently hidden.
+    // This catches unknown top-level fields and nested option/statement fields
+    // that are outside the reviewed student projection contract.
+    if (stableSerializeProjection(safe) !== stableSerializeProjection(source)) {
+      throw new StudentExamResolutionError('UNSAFE_STUDENT_QUESTION', 'Projection contains fields outside the approved student schema.');
+    }
+    projected.push(safe);
   }
 
   // Resolver enforces complete coverage and restores the exact published order.
