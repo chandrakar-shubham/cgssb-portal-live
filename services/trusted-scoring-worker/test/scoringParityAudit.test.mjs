@@ -79,3 +79,45 @@ test("AUDIT: the approved scorer must still reject question types without a defi
     responses: { match1: "A" },
   }), /unsupported question type/);
 });
+
+
+/**
+ * Compatibility oracle copied from src/app/examScoring.ts, the scoring path
+ * used by the current App.tsx exam submit handler. It intentionally uses
+ * test-level values for every question, unlike the Worker per-question policy.
+ */
+function legacyAppScore({ questions, responses, marksPerQuestion, negativeMarksPerQuestion }) {
+  const correctCount = questions.filter(q => responses[q.id] != null && responses[q.id] === q.correctOption).length;
+  const incorrectCount = questions.filter(q => responses[q.id] != null && responses[q.id] !== q.correctOption).length;
+  const rawScore = correctCount * marksPerQuestion;
+  const negDeduction = Number((incorrectCount * negativeMarksPerQuestion).toFixed(2));
+  const netScore = Number(Math.max(0, rawScore - negDeduction).toFixed(2));
+  return {
+    netScore,
+    maxScore: questions.length * marksPerQuestion,
+    negDeduction,
+  };
+}
+
+test("AUDIT: active App.tsx exam scoring diverges from trusted per-question scoring when question marks differ", () => {
+  const questions = [
+    { id: "q1", correctOption: "A", marks: 1, negativeMarks: 0.25 },
+    { id: "q2", correctOption: "B", marks: 1, negativeMarks: 0.25 },
+  ];
+  const responses = { q1: "A", q2: "C" };
+  const app = legacyAppScore({
+    questions, responses, marksPerQuestion: 2, negativeMarksPerQuestion: 0.5,
+  });
+  const trusted = scoreAttempt({
+    questions, responses, defaultMarks: 2, defaultNegativeMarks: 0.5,
+  });
+
+  assert.deepEqual(app, { netScore: 1.5, maxScore: 4, negDeduction: 0.5 });
+  assert.deepEqual(
+    { netScore: trusted.netScore, maxScore: trusted.maxScore, negDeduction: trusted.negDeduction },
+    { netScore: 0.75, maxScore: 2, negDeduction: 0.25 },
+  );
+  assert.notDeepEqual(app, {
+    netScore: trusted.netScore, maxScore: trusted.maxScore, negDeduction: trusted.negDeduction,
+  });
+});
