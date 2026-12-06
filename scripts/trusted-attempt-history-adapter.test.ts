@@ -44,6 +44,22 @@ assert.throws(() => parseTrustedAttemptHistoryRecord({
 assert.throws(() => parseTrustedAttemptHistoryRecord({
   ...trusted, markedForReviewCount: 1,
 }, 'student-1'), /question-count invariants/);
+
+assert.throws(() => parseTrustedAttemptHistoryRecord({
+  ...trusted, percentage: 49.9,
+}, 'student-1'), /percentages do not match/);
+assert.throws(() => parseTrustedAttemptHistoryRecord({
+  ...trusted, accuracy: 99,
+}, 'student-1'), /percentages do not match/);
+assert.throws(() => parseTrustedAttemptHistoryRecord({
+  ...trusted, score: -1,
+}, 'student-1'), /out-of-range/);
+assert.throws(() => parseTrustedAttemptHistoryRecord({
+  ...trusted, timeTakenSeconds: -1,
+}, 'student-1'), /out-of-range/);
+assert.throws(() => parseTrustedAttemptHistoryRecord({
+  ...trusted, correctCount: 1.5,
+}, 'student-1'), /out-of-range/);
 assert.throws(() => parseTrustedAttemptHistoryRecord({
   ...trusted, scoreBreakdown: {},
 }, 'student-1'), /outside the approved DTO/);
