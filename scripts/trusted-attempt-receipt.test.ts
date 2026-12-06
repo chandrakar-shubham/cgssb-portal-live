@@ -75,6 +75,26 @@ assert.throws(() => parseTrustedAttemptReceipt(
   { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
 ), /count invariants/);
 
+assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, score: -1 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /out-of-range/);
+
+assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, percentage: 101 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /out-of-range/);
+
+assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, timeTakenSeconds: -1 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /out-of-range/);
+
+assert.throws(() => parseTrustedAttemptReceipt(
+  { ...receipt, attemptedCount: 0 },
+  { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
+), /count invariants/);
+
 console.log('PASS trusted attempt receipt: validates server identity, submission scope, numeric fields, and exam count invariants');
 
 let receiptGetterCalls = 0;
