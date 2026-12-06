@@ -1,4 +1,6 @@
 import type { MockTest } from '../types';
+
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 import {
   containsForbiddenStudentField,
   stableSerializeProjection,
@@ -32,6 +34,7 @@ export async function loadPublishedStudentExamQuestions(
 ): Promise<StudentQuestion[]> {
   // Share the exact same manifest validation as the Firestore-backed loader.
   const orderedIds = getPublishedStudentExamQuestionIds(test);
+  const assignedIds = new Set(orderedIds);
 
   // A reader failure propagates. Empty/missing data is never converted to a fallback.
   const documents = await readDocuments(orderedIds);
