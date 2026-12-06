@@ -183,5 +183,15 @@ test("rejects unsafe Firestore query definitions before network access", async (
     collectionId: "trustedAttempts", filters: [{ field: "userId", op: "EQUAL", value: "u1" }],
     orderBy: [], limit: 101,
   }), /invalid Firestore structured query/);
+  await assert.rejects(() => client.queryDocuments({
+    collectionId: "trustedAttempts", filters: [{ field: "userId", op: "EQUAL", value: "u1" }],
+    orderBy: [{ field: "submittedAt", direction: "DESCENDING" }], limit: 10,
+    cursor: { submittedAt: "2026-11-01T10:00:00.000Z", id: "../foreign" },
+  }), /invalid Firestore query cursor/);
+  await assert.rejects(() => client.queryDocuments({
+    collectionId: "trustedAttempts", filters: [{ field: "userId", op: "EQUAL", value: "u1" }],
+    orderBy: [{ field: "submittedAt", direction: "DESCENDING" }], limit: 10,
+    cursor: { submittedAt: "not-a-date", id: "a1" },
+  }), /invalid Firestore query cursor/);
   assert.equal(calls, 0);
 });
