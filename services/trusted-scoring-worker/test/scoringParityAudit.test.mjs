@@ -73,10 +73,10 @@ test("AUDIT: explicit zero marks are treated as missing by legacy but preserved 
   assert.equal(trusted.maxScore, 0);
 });
 
-test("AUDIT: the approved scorer must still reject question types without a defined answer contract", () => {
+test("AUDIT: the scorer rejects formats without a defined single-option answer contract", () => {
   assert.throws(() => scoreAttempt({
-    questions: [{ id: "match1", questionType: "matching", correctOption: "A" }],
-    responses: { match1: "A" },
+    questions: [{ id: "essay1", questionType: "essay", correctOption: "A" }],
+    responses: { essay1: "A" },
   }), /unsupported question type/);
 });
 
