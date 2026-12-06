@@ -58,6 +58,13 @@ assert.equal(reviewCalls, 0, 'disabled gate must not load review');
 assert.equal(projectionReads, 0, 'disabled gate must not read projections');
 
 assertTrustedScoringQuestionCompatibility(test, questions);
+// Browser preflight must accept exactly the same single-answer aliases as the Worker.
+for (const alias of ['', 'single', 'single-choice', 'mcq', 'multiple-choice', 'MCQ']) {
+  assert.doesNotThrow(() => assertTrustedScoringQuestionCompatibility(test, [
+    { ...questions[0], questionType: alias } as StudentQuestion,
+    questions[1],
+  ]), `single-answer alias should be accepted: ${alias}`);
+}
 assert.throws(
   () => assertTrustedScoringQuestionCompatibility(test, [
     { ...questions[0], questionType: 'matching' } as StudentQuestion,
