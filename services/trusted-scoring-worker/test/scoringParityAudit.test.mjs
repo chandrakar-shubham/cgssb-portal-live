@@ -149,26 +149,28 @@ test("AUDIT: App.tsx defaults omitted negative marks to zero while trusted defin
 });
 
 
-test("AUDIT: legacy App exposes subject-level score analytics while Worker receipt has no sectorAnalysis", () => {
+test("AUDIT: subject-level analytics exist but per-question overrides change subject maxima", () => {
   const questions = [
-    { id: "history-1", subject: "History", correctOption: "A" },
-    { id: "history-2", subject: "History", correctOption: "B" },
-    { id: "science-1", subject: "Science", correctOption: "C" },
+    { id: "history-1", subject: "History", correctOption: "A", marks: 1, negativeMarks: 0.25 },
+    { id: "history-2", subject: "History", correctOption: "B", marks: 1, negativeMarks: 0.25 },
+    { id: "science-1", subject: "Science", correctOption: "C", marks: 1, negativeMarks: 0.25 },
   ];
   const responses = { "history-1": "D", "history-2": "D", "science-1": "C" };
   const app = legacyAppScore({
-    questions, responses, marksPerQuestion: 1, negativeMarksPerQuestion: 1,
+    questions, responses, marksPerQuestion: 2, negativeMarksPerQuestion: 0.5,
   });
   const trusted = scoreAttempt({
-    questions, responses, defaultMarks: 1, defaultNegativeMarks: 1,
+    questions, responses, defaultMarks: 2, defaultNegativeMarks: 0.5,
   });
+  const trustedSectors = new Map(trusted.questionResults.map(item => [item.subject, item]));
 
-  assert.equal(app.netScore, 0);
-  assert.equal(trusted.netScore, 0);
+  assert.equal(app.netScore, 1);
+  assert.equal(trusted.netScore, 0.5);
   assert.equal(trusted.questionResults.length, 3);
-  assert.equal(Object.hasOwn(trusted, "sectorAnalysis"), false);
-  // The legacy result contract includes per-subject counts and scores; Worker
-  // output currently exposes only per-question statuses, so UI parity is not proven.
+  assert.equal(trustedSectors.get("History").marks, 1);
+  assert.equal(trustedSectors.get("Science").marks, 1);
+  // The Worker does return sectorAnalysis in its submission receipt, but its
+  // per-subject maxima follow per-question marks rather than App test-level marks.
 });
 
 test("AUDIT: legacy maxScore preserves input precision while Worker rounds aggregate maxScore", () => {
