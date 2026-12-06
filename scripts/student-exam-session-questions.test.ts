@@ -96,4 +96,35 @@ await expectCode('MISSING_PROJECTED_QUESTION', () =>
   }),
 );
 
+
+let preflightReadCount = 0;
+const preflightReader: StudentExamQuestionReader = async () => {
+  preflightReadCount += 1;
+  return docs;
+};
+
+await expectCode('TEST_NOT_PUBLISHED', () =>
+  loadPublishedStudentExamQuestions({ ...testDefinition, isPublished: false }, {
+    firestore: null,
+    readDocuments: preflightReader,
+  }),
+);
+await expectCode('DUPLICATE_TEST_QUESTION_ID', () =>
+  loadPublishedStudentExamQuestions({
+    ...testDefinition,
+    sections: [{ id: 's1', name: 'Section 1', questionIds: ['q-1', 'q-1'] }],
+    questionCount: 2,
+  }, {
+    firestore: null,
+    readDocuments: preflightReader,
+  }),
+);
+await expectCode('QUESTION_COUNT_MISMATCH', () =>
+  loadPublishedStudentExamQuestions({ ...testDefinition, questionCount: 3 }, {
+    firestore: null,
+    readDocuments: preflightReader,
+  }),
+);
+assert.equal(preflightReadCount, 0, 'invalid test manifests must be rejected before projection reads');
+
 console.log('PASS published student exam loader: projection-only reads, exact order, identity, schema, and answer-key rejection');
