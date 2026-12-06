@@ -162,15 +162,27 @@ test("AUDIT: subject-level analytics exist but per-question overrides change sub
   const trusted = scoreAttempt({
     questions, responses, defaultMarks: 2, defaultNegativeMarks: 0.5,
   });
-  const trustedSectors = new Map(trusted.questionResults.map(item => [item.subject, item]));
+  const trustedSectorMap = new Map();
+  for (const result of trusted.questionResults) {
+    const current = trustedSectorMap.get(result.subject) || { total: 0, correct: 0, incorrect: 0, unattempted: 0, rawScore: 0, maxScore: 0 };
+    current.total += 1;
+    current.maxScore += result.marks;
+    if (result.status === "correct") current.correct += 1;
+    else if (result.status === "incorrect") current.incorrect += 1;
+    else current.unattempted += 1;
+    current.rawScore += result.score;
+    trustedSectorMap.set(result.subject, current);
+  }
+  const trustedSectors = new Map([...trustedSectorMap].map(([subject, item]) => [
+    subject, { score: Math.max(0, item.rawScore), maxScore: item.maxScore },
+  ]));
 
   assert.equal(app.netScore, 1);
   assert.equal(trusted.netScore, 0.5);
-  assert.equal(trusted.questionResults.length, 3);
-  assert.equal(trustedSectors.get("History").marks, 1);
-  assert.equal(trustedSectors.get("Science").marks, 1);
-  // The Worker does return sectorAnalysis in its submission receipt, but its
-  // per-subject maxima follow per-question marks rather than App test-level marks.
+  assert.deepEqual(trustedSectors.get("History"), { score: 0, maxScore: 2 });
+  assert.deepEqual(trustedSectors.get("Science"), { score: 1, maxScore: 1 });
+  // The Worker submission service exposes these per-subject aggregates in
+  // sectorAnalysis; their maxima follow per-question marks, unlike App totals.
 });
 
 test("AUDIT: legacy maxScore preserves input precision while Worker rounds aggregate maxScore", () => {
