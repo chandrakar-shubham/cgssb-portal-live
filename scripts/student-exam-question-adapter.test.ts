@@ -61,6 +61,17 @@ await expectCode('DUPLICATE_TEST_QUESTION_ID', () =>
     questionCount: 2,
   }, reader),
 );
+
+let invalidManifestReadCount = 0;
+const invalidManifestReader = async () => {
+  invalidManifestReadCount += 1;
+  return source;
+};
+await expectCode('QUESTION_COUNT_MISMATCH', () =>
+  loadPublishedStudentExamQuestions({ ...definition, questionCount: 2 }, invalidManifestReader),
+);
+assert.equal(invalidManifestReadCount, 0, 'invalid manifests must be rejected before projection reads');
+
 await expectCode('MISSING_PROJECTED_QUESTION', () =>
   loadPublishedStudentExamQuestions(definition, async () => [document('q1'), document('q2')]),
 );
