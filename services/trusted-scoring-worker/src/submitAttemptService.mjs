@@ -138,6 +138,14 @@ export async function submitTrustedAttempt({ uid, submission, repository, now = 
     if (Object.keys(suppliedStatuses).some(questionId => !allowedQuestionIds.has(questionId))) {
       return { ok: false, status: 400, error: "UNASSIGNED_QUESTION_STATUS" };
     }
+    const normalizedResponses = Object.fromEntries(
+      definition.questionIds.map(questionId => [
+        questionId,
+        Object.prototype.hasOwnProperty.call(submission.responses, questionId)
+          ? submission.responses[questionId] ?? null
+          : null,
+      ]),
+    );
     const score = scoreTrustedTestDefinition(definition, submission.responses);
     for (const [questionId, status] of Object.entries(suppliedStatuses)) {
       if (!allowedQuestionIds.has(questionId) ||
@@ -195,7 +203,7 @@ export async function submitTrustedAttempt({ uid, submission, repository, now = 
       submittedAt: new Date(now).toISOString(),
       timeTakenSeconds: submission.timeTakenSeconds,
       totalDurationSeconds: definition.durationMinutes * 60,
-      responses: { ...submission.responses },
+      responses: normalizedResponses,
       questionStatuses,
       score: score.netScore,
       maxScore: score.maxScore,
