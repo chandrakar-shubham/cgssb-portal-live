@@ -31,7 +31,8 @@
     "test:student-exam-definition-audit": "tsx scripts/student-exam-definition-audit.test.ts",
     "check:trusted-firestore-smoke": "node --check scripts/trusted-firestore-smoke.mjs",
     "audit:published-exams": "tsx scripts/run-published-exam-audit.ts",
-    "test:trusted-scoring-client": "tsx scripts/trusted-scoring-client.test.ts"
+    "test:trusted-scoring-client": "tsx scripts/trusted-scoring-client.test.ts",
+    "test:exam-checkpoint": "tsx scripts/exam-checkpoint.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
