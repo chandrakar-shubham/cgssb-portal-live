@@ -325,3 +325,37 @@ test('listAllMyAttempts works when detached from the client object', async () =>
   assert.equal(calls, 1);
   assert.deepEqual(attempts.map(attempt => attempt.id), ['attempt-detached']);
 });
+
+
+test('rejects trusted history DTOs that smuggle unknown nested answer or analytics fields', async () => {
+  const invalidAttempts = [
+    {
+      id: 'attempt-1', userId: 'student-1', testId: 'test-1',
+      submittedAt: '2026-12-06T10:00:00.000Z',
+      responses: { q1: 'A', q2: { correctOption: 'B' } },
+    },
+    {
+      id: 'attempt-2', userId: 'student-1', testId: 'test-1',
+      submittedAt: '2026-12-06T10:00:00.000Z',
+      questionStatuses: { q1: 'answered', q2: 'solution_revealed' },
+    },
+    {
+      id: 'attempt-3', userId: 'student-1', testId: 'test-1',
+      submittedAt: '2026-12-06T10:00:00.000Z',
+      sectorAnalysis: [{ subject: 'Maths', score: 10, internalWorkerMetadata: 'leak' }],
+    },
+  ];
+
+  for (const attempt of invalidAttempts) {
+    const client = createTrustedScoringClient({
+      baseUrl: 'https://worker.example',
+      getIdToken: async () => 'token',
+      fetchImpl: async () => response({ ok: true, attempts: [attempt], nextCursor: null }),
+    });
+    await assert.rejects(
+      client.listMyAttempts(),
+      (error: unknown) => error instanceof TrustedScoringApiError &&
+        error.status === 502 && error.code === 'INVALID_RESPONSE',
+    );
+  }
+});
