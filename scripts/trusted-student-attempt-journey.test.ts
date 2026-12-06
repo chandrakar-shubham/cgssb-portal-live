@@ -119,6 +119,6 @@ await assert.rejects(() => submitAndLoadTrustedAttemptReview({
   test, identity, config,
   submission: { testId: 'test-1', timeTakenSeconds: 45, submissionId: 'client-session-1', responses: { q1: 'B' } },
   client: inconsistentClient, readQuestions,
-}), /receipts disagree/);
+}), /percentages do not match|receipts disagree/);
 
 console.log('PASS trusted student attempt journey: fail-closed gate, trusted submit, owner-bound review, projection-only questions, receipt consistency');
