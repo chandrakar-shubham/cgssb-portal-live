@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Eye, Lock, Play, RotateCcw, Sparkles, Target, TrendingUp, Trophy } from 'lucide-react';
+import { AlertCircle, ArrowRight, BookOpen, CheckCircle2, ChevronRight, Eye, Lock, Play, RotateCcw, Sparkles, Target, TrendingUp, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { MockTest, SeriesEnrollment, TestAttempt } from '../types';
 import { TestSeriesBundle } from '../data/bundleCatalog';
