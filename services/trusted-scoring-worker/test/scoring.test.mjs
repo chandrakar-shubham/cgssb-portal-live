@@ -109,3 +109,16 @@ test("scores matching, assertion-reason, and multi-statement questions with one 
   assert.equal(result.netScore, 3.5);
   assert.deepEqual(result.questionResults.map(item => item.status), ["correct", "incorrect", "correct"]);
 });
+
+
+test("trusted scorer rejects matching, assertion/reason, and multi-statement even if caller supplies exported type allowlist", async () => {
+  const { TRUSTED_SINGLE_KEY_QUESTION_TYPES } = await import("../src/scoring.mjs");
+  for (const questionType of ["matching", "assertion_reason", "multi_statement"]) {
+    assert.equal(TRUSTED_SINGLE_KEY_QUESTION_TYPES.includes(questionType), false);
+    assert.throws(() => scoreAttempt({
+      questions: [{ id: "q1", questionType, correctOption: "A" }],
+      responses: { q1: "A" },
+      supportedQuestionTypes: TRUSTED_SINGLE_KEY_QUESTION_TYPES,
+    }), /unsupported question type/);
+  }
+});
