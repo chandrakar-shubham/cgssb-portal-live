@@ -73,7 +73,7 @@ assert.throws(() => parseTrustedAttemptReceipt(
 assert.throws(() => parseTrustedAttemptReceipt(
   { ...receipt, correctCount: 1.5 },
   { userId: 'student-1', test, clientAttemptId: 'client-attempt-1' },
-), /count invariants/);
+), /out-of-range/);
 
 assert.throws(() => parseTrustedAttemptReceipt(
   { ...receipt, score: -1 },
