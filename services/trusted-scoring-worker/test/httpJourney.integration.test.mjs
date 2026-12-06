@@ -41,6 +41,17 @@ function makeRepository() {
       records.set(documentId, record);
       return { kind: "created", result: attempt };
     },
+    async listAttemptsForStudent({ uid, pageSize, cursor }) {
+      const owned = [...records.values()].map(record => record.result)
+        .filter(attempt => attempt.userId === uid)
+        .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)) ||
+          String(b.id).localeCompare(String(a.id)));
+      const afterCursor = cursor ? owned.filter(attempt =>
+        String(attempt.submittedAt) < cursor.submittedAt ||
+        (String(attempt.submittedAt) === cursor.submittedAt && String(attempt.id) < cursor.id)
+      ) : owned;
+      return afterCursor.slice(0, pageSize);
+    },
     async loadAttemptForReview({ requesterUid, attemptId }) {
       const record = [...records.values()].find(item => item.result.id === attemptId);
       if (!record) return null;
