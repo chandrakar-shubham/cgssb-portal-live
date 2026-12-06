@@ -31,9 +31,12 @@ export function isExamCheckpointCompatible(
     : [];
 
   if (expectedIds.length > 0 && (
+    Number(checkpoint.questionCount) !== expectedIds.length ||
     savedIds.length !== expectedIds.length ||
     savedIds.some((id, index) => id !== expectedIds[index])
   )) return false;
+  if (expectedIds.length === 0 && Number(test.questionCount) > 0
+    && Number(checkpoint.questionCount) !== Number(test.questionCount)) return false;
 
   const sectionIndex = Number(checkpoint.currentSectionIndex);
   const questionIndex = Number(checkpoint.currentQuestionIndex);
