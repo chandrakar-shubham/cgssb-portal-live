@@ -1,3 +1,4 @@
+import { normalizeSubjectName } from "../../../shared/subjectTaxonomy.mjs";
 const VALID_SINGLE_OPTIONS = new Set(["A", "B", "C", "D"]);
 export const TRUSTED_SINGLE_KEY_QUESTION_TYPES = Object.freeze([
   "", "single", "single-choice", "mcq", "multiple-choice",
@@ -92,7 +93,10 @@ export function scoreAttempt({ questions, responses, defaultMarks = 1, defaultNe
     }
     questionResults.push({
       questionId: question.id,
-      subject: typeof question.subject === "string" && question.subject.trim() ? question.subject : "General",
+      subject: normalizeSubjectName(
+        typeof question.subject === "string" ? question.subject : "",
+        `${question.questionHindi || ""} ${question.questionText || ""} ${question.topic || ""} ${question.subtopic || ""} ${question.chapterName || ""}`,
+      ),
       status,
       marks,
       negativeMarks: deduction,
