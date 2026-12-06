@@ -281,3 +281,20 @@ test("rejects palette statuses for question IDs outside the published test", asy
   assert.equal(result.error, "UNASSIGNED_QUESTION_STATUS");
   assert.equal(repository.records.size, 0);
 });
+
+
+test("stores an explicit null response for every assigned but omitted question", async () => {
+  const repository = makeRepository();
+  const result = await submitTrustedAttempt({
+    uid: "student-1",
+    submission: {
+      testId: "test-1", clientAttemptId: "sparse-response-attempt",
+      timeTakenSeconds: 90, responses: { q1: "A" },
+    },
+    repository,
+  });
+  assert.equal(result.status, 201);
+  assert.deepEqual(result.result.responses, { q1: "A", q2: null });
+  assert.deepEqual(Object.keys(result.result.questionStatuses).sort(), ["q1", "q2"]);
+  assert.equal(result.result.questionStatuses.q2, "not_visited");
+});
