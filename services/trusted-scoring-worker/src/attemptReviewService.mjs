@@ -13,11 +13,11 @@ const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const ANSWERS = new Set(["A", "B", "C", "D", null]);
 const QUESTION_STATUSES = new Set(["not_visited", "unanswered", "answered", "marked_for_review", "answered_and_marked"]);
 
-function projectAnswerMap(value) {
+function projectAnswerMap(value, allowedQuestionIds) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const result = {};
   for (const [questionId, answer] of Object.entries(value)) {
-    if (QUESTION_ID_PATTERN.test(questionId) && ANSWERS.has(answer ?? null)) {
+    if (allowedQuestionIds.has(questionId) && QUESTION_ID_PATTERN.test(questionId) && ANSWERS.has(answer ?? null)) {
       result[questionId] = answer ?? null;
     }
   }
@@ -50,10 +50,16 @@ function projectSectorAnalysis(value) {
 
 function projectAttemptReceipt(attempt) {
   const result = {};
+  const allowedQuestionIds = new Set();
+  if (attempt.questionStatuses && typeof attempt.questionStatuses === "object" && !Array.isArray(attempt.questionStatuses)) {
+    for (const [questionId, status] of Object.entries(attempt.questionStatuses)) {
+      if (QUESTION_ID_PATTERN.test(questionId) && QUESTION_STATUSES.has(status)) allowedQuestionIds.add(questionId);
+    }
+  }
   for (const field of RECEIPT_FIELDS) {
     if (!Object.prototype.hasOwnProperty.call(attempt, field)) continue;
     if (field === "responses") {
-      const projected = projectAnswerMap(attempt.responses);
+      const projected = projectAnswerMap(attempt.responses, allowedQuestionIds);
       if (projected) result.responses = projected;
     } else if (field === "questionStatuses") {
       const projected = projectQuestionStatuses(attempt.questionStatuses);
