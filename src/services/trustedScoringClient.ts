@@ -67,10 +67,11 @@ function validateHistoryAttempt(value: unknown): Record<string, unknown> {
     ]);
     for (const item of attempt.sectorAnalysis) {
       const sector = copyPlainDataRecord(item, 'A trusted history sector');
+      const metricFields = ['total', 'correct', 'incorrect', 'unattempted', 'accuracy', 'score', 'maxScore'];
       if (Object.keys(sector).some(key => !allowedSectorFields.has(key)) ||
           typeof sector.subject !== 'string' || !sector.subject.trim() ||
-          ['total', 'correct', 'incorrect', 'unattempted', 'accuracy', 'score', 'maxScore']
-            .some(key => typeof sector[key] !== 'number' || !Number.isFinite(sector[key]))) {
+          metricFields.some(key => Object.prototype.hasOwnProperty.call(sector, key) &&
+            (typeof sector[key] !== 'number' || !Number.isFinite(sector[key])))) {
         throw new TrustedScoringApiError('Trusted history contains invalid sector analysis.', 502, 'INVALID_RESPONSE');
       }
     }
