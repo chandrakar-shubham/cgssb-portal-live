@@ -14,7 +14,7 @@ const baseAttempt = {
   sectorAnalysis: [{ subject: "Maths", score: 2, total: 1, internal: "must not leak" }],
   scoreBreakdown: {
     rawScore: 10,
-    questionResults: [{ questionId: "q1", status: "correct", score: 2, correctOption: "A", explanation: "Trusted explanation", explanationHindi: "विश्वसनीय व्याख्या", internal: "must not leak" }],
+    questionResults: [{ questionId: "q1", subject: "Maths", status: "correct", marks: 2, negativeMarks: 0, score: 2, correctOption: "A", explanation: "Trusted explanation", explanationHindi: "विश्वसनीय व्याख्या", internal: "must not leak" }],
     internalScoringField: "must not leak",
   },
   internalRepositoryField: "must not leak",
