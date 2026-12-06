@@ -14,5 +14,8 @@ assert.equal(isTrustedScoringFeatureEnabled({ ...enabled, workerUrl: 'https://us
 assert.equal(isTrustedScoringFeatureEnabled({ ...enabled, workerUrl: 'https://trusted.example/?debug=1' }, student), false, 'query-bearing URL must stay disabled');
 assert.equal(isTrustedScoringFeatureEnabled({ ...enabled, workerUrl: 'https://trusted.example/path' }, student), false, 'non-origin URL must stay disabled');
 assert.equal(isTrustedScoringFeatureEnabled(enabled, student), true, 'explicitly configured authenticated student may pass the rollout gate');
+assert.equal(isTrustedScoringFeatureEnabled(enabled, { ...student, isBlocked: true }), false, 'blocked student must fail the rollout gate');
+assert.equal(isTrustedScoringFeatureEnabled(enabled, { ...student, status: 'blocked' }), false, 'blocked status must fail the rollout gate');
+assert.equal(isTrustedScoringFeatureEnabled(enabled, { ...student, status: 'suspended' }), false, 'suspended status must fail the rollout gate');
 
 console.log('PASS trusted scoring feature gate: disabled by default, HTTPS origin and authenticated non-anonymous identity required');
