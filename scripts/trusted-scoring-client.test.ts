@@ -217,6 +217,32 @@ test('released review rejects duplicate question IDs and malformed scoring metri
   );
 });
 
+
+
+test('released review rejects unexpected attempt, breakdown, and question-result fields', async () => {
+  const valid = {
+    questionId: 'q1', subject: 'Maths', status: 'correct',
+    marks: 2, negativeMarks: 0, score: 2, correctOption: 'A',
+  };
+  const createClient = (attempt: Record<string, unknown>) => createTrustedScoringClient({
+    baseUrl: 'https://scoring.example.workers.dev',
+    getIdToken: async () => 'token',
+    fetchImpl: async () => response({ ok: true, canViewSolutions: true, attempt: { id: 'attempt-1', ...attempt } }),
+  });
+  await assert.rejects(
+    createClient({ internalRepositoryField: 'must-not-pass' }).getAttemptReview('attempt-1'),
+    /unexpected attempt field/,
+  );
+  await assert.rejects(
+    createClient({ scoreBreakdown: { questionResults: [valid], internalScoringField: true } }).getAttemptReview('attempt-1'),
+    /unexpected breakdown field/,
+  );
+  await assert.rejects(
+    createClient({ scoreBreakdown: { questionResults: [{ ...valid, internal: true }] } }).getAttemptReview('attempt-1'),
+    /invalid question result/,
+  );
+});
+
 test('submission rejects top-level getters without invoking them', async () => {
   let getterCalls = 0;
   const unsafe = { ...submission };
