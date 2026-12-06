@@ -300,3 +300,28 @@ test('loads every trusted history page and rejects a non-advancing cursor', asyn
   assert.equal(page, 2);
   assert.deepEqual(all.map(item => item.id), ['attempt-new', 'attempt-mid', 'attempt-old']);
 });
+
+
+test('listAllMyAttempts works when detached from the client object', async () => {
+  let calls = 0;
+  const client = createTrustedScoringClient({
+    baseUrl: 'https://worker.example',
+    getIdToken: async () => 'token',
+    fetchImpl: async () => {
+      calls += 1;
+      return response({
+        ok: true,
+        attempts: [{
+          id: 'attempt-detached', userId: 'student-1', testId: 'test-1',
+          submittedAt: '2026-12-06T10:00:00.000Z',
+        }],
+        nextCursor: null,
+      });
+    },
+  });
+
+  const { listAllMyAttempts } = client;
+  const attempts = await listAllMyAttempts();
+  assert.equal(calls, 1);
+  assert.deepEqual(attempts.map(attempt => attempt.id), ['attempt-detached']);
+});
