@@ -73,7 +73,7 @@ const STRING_ARRAY_FIELDS = new Set(['exams', 'subjects', 'sourceIds', 'repeated
 const STRING_FIELDS = new Set([
   'id', 'uniqueQuestionId', 'authority', 'subCategory', 'postName', 'examName',
   'authorityId', 'programId', 'postId', 'seriesId', 'category', 'subject',
-  'topic', 'subtopic', 'questionType', 'type', 'subjectCategory', 'questionLanguage',
+  'topic', 'subtopic', 'difficulty', 'questionType', 'type', 'subjectCategory', 'questionLanguage',
   'question', 'questionHindi', 'questionText', 'text', 'questionEnglish', 'textHindi',
   'assertion', 'assertionHindi', 'reason', 'reasonHindi', 'imageUrl', 'diagramSvg',
   'currentAffairTopicId', 'region', 'date', 'monthYear', 'originType', 'pypSource',
