@@ -512,7 +512,7 @@ export async function fetchUserProfileFromFirestore(_userId?: string): Promise<U
 // MOCK TESTS SERVICES & REALTIME SYNC
 // ==========================================
 export async function fetchPublishedTestsFromFirestore(limitCount = 200): Promise<MockTest[]> {
-  if (!db) return [];
+  if (!db) throw new Error('Firestore is not configured');
   try {
     const safeLimit = Math.min(Math.max(limitCount, 1), 200);
     const snap = await withTimeout(
@@ -526,8 +526,8 @@ export async function fetchPublishedTestsFromFirestore(limitCount = 200): Promis
     );
     return snap.docs.map(d => d.data() as MockTest);
   } catch (err) {
-    console.warn('Error fetching published tests from Firestore:', err);
-    return [];
+    console.error('[Tests] Error fetching published tests from Firestore:', err);
+    throw err;
   }
 }
 
