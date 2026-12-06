@@ -258,7 +258,7 @@ test("AUDIT: submission service emits trusted subject analytics using question-l
 });
 
 
-test("AUDIT: Worker subject labels diverge from the App taxonomy normalization", () => {
+test("PARITY: Worker uses the same canonical subject taxonomy as the App", () => {
   // src/app/examScoring.ts calls normalizeSubjectName(subject, question text).
   // The Worker currently preserves any non-empty raw subject and uses
   // "General" for a missing subject, so these examples intentionally pin
@@ -276,17 +276,12 @@ test("AUDIT: Worker subject labels diverge from the App taxonomy normalization",
 
   assert.deepEqual(
     result.questionResults.map(item => item.subject),
-    ["Chhattisgarh Special Knowledge", "General"],
+    ["Chhattisgarh General Studies", "Chhattisgarh General Studies"],
   );
-  // Verified App normalizeSubjectName mappings for these exact inputs:
-  // "Chhattisgarh Special Knowledge" -> "Chhattisgarh General Studies"
-  // empty subject -> "Chhattisgarh General Studies"
-  assert.notEqual(result.questionResults[0].subject, "Chhattisgarh General Studies");
-  assert.notEqual(result.questionResults[1].subject, "Chhattisgarh General Studies");
 });
 
 
-test("AUDIT: persisted Worker subject analytics retain raw labels instead of App taxonomy", async () => {
+test("PARITY: persisted Worker subject analytics aggregate normalized App taxonomy labels", async () => {
   const { submitTrustedAttempt } = await import("../src/submitAttemptService.mjs");
   const testDefinition = {
     id: "subject-taxonomy-test",
@@ -330,10 +325,8 @@ test("AUDIT: persisted Worker subject analytics retain raw labels instead of App
 
   assert.equal(result.ok, true);
   assert.deepEqual(savedAttempt.sectorAnalysis.map(item => item.subject), [
-    "Chhattisgarh Special Knowledge",
-    "General",
+    "Chhattisgarh General Studies",
   ]);
-  // Both labels normalize to "Chhattisgarh General Studies" in the active App.
-  // Thus the Worker currently stores two sectors where App analytics combine one.
-  assert.equal(savedAttempt.sectorAnalysis.length, 2);
+  assert.equal(savedAttempt.sectorAnalysis.length, 1);
+  assert.equal(savedAttempt.sectorAnalysis[0].total, 2);
 });
