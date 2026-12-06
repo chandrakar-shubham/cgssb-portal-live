@@ -101,7 +101,7 @@ The current PR head at the time of this audit is `683fd2b27be83bcb510df9a5adca9b
 
 The isolated student-safe projection path now applies explicit top-level and nested allowlists. It validates nested option, statement, matching-column and PYQ appearance fields; validates scalar string/number fields and string arrays; and rejects malformed structured values rather than copying them. Regression tests cover nested answer-key/internal-field injection and malformed value types. The shared published-test manifest resolver rejects unpublished tests, invalid/duplicate question IDs, and question-count mismatches before any projection reads. The isolated loader and trusted review/submission orchestration tests pass in CI.
 
-These are isolated components and CI tests only. The active `src/App.tsx` start/submit flow still uses `loadExamSessionQuestions` against canonical `questions` and browser-side `calculateExamScore`. The student-safe loader is not yet wired into that live flow. The Worker compatibility guard currently accepts only MCQ questions; matching, assertion/reason and multi-statement scoring parity remains unimplemented. Do not tighten canonical-question Firestore reads or switch the live loader/submission handler until those integrations and all release gates above are complete.
+These are isolated components and CI tests only. The active `src/App.tsx` start/submit flow still uses `loadExamSessionQuestions` against canonical `questions` and browser-side `calculateExamScore`. The student-safe loader is not yet wired into that live flow. The Worker compatibility guard now accepts MCQ plus matching, assertion/reason and multi-statement display formats only when they use the renderer's single A-D answer contract. This is not multi-select or free-text grading support. Do not tighten canonical-question Firestore reads or switch the live loader/submission handler until those integrations and all release gates above are complete.
 
 ## Client/Worker question-type preflight parity — 2026-12-06
 
@@ -115,3 +115,17 @@ The isolated student-client compatibility guard previously accepted only the lit
   - [Build Integrity & Verification #1287](https://github.com/chandrakar-shubham/cgssb-portal-live/actions/runs/47649466887)
 
 This is a preflight compatibility correction only. The active `App.tsx` submission path remains browser-scored; the trusted Worker is not deployed or enabled. Assessment-owner scoring policy, full question-type parity, non-production Firestore integration, and end-to-end authenticated load testing remain release blockers.
+
+## Structured question presentation compatibility — 2026-12-06
+
+Source inspection confirmed that `QuestionRenderer` renders the matching, assertion/reason and multi-statement stems separately, but all three use the same shared option grid as MCQ. The UI labels it “Select one option”, calls `onSelectOption(optLabel)`, and compares the selected A-D label with the canonical `correctOption`. Therefore these are structured *presentation* types with a single keyed answer in the active exam UI, not independent multi-answer scoring algorithms.
+
+The trusted path now allows these three types under that exact contract:
+- `src/app/trustedScoringCompatibility.ts` accepts the three normalized type values while continuing to require 2–4 unique A-D options.
+- `services/trusted-scoring-worker/src/trustedTestDefinition.mjs` accepts the same type values and still requires a canonical A-D `correctOption`.
+- `services/trusted-scoring-worker/src/scoring.mjs` applies the same one-key A-D grading primitive to these types.
+- Regression tests cover the trusted definition, scoring primitive, and integrated student preflight; unsupported formats such as essay, multiple-correct and drag-and-drop remain rejected.
+
+This does **not** claim support for true multi-select matching, free-text answers, drag-and-drop, or question-specific partial-credit algorithms. If a future question format changes the response shape or grading semantics, it must receive a separate versioned contract and tests before being enabled.
+
+No candidate scoring formula, marks/penalty default, zero semantics, rounding, or subject aggregation policy was changed. The assessment-owner decision gate remains in force.
