@@ -11,7 +11,7 @@ const RECEIPT_FIELDS = [
 
 const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const ANSWERS = new Set(["A", "B", "C", "D", null]);
-const QUESTION_STATUSES = new Set(["unanswered", "answered", "markedForReview", "marked_for_review"]);
+const QUESTION_STATUSES = new Set(["not_visited", "unanswered", "answered", "marked_for_review", "answered_and_marked"]);
 
 function projectAnswerMap(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
