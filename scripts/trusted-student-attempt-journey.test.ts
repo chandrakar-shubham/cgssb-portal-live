@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { MockTest } from '../src/types';
 import type { StudentQuestion } from '../src/utils/studentQuestionProjection';
 import { submitAndLoadTrustedAttemptReview } from '../src/app/trustedStudentAttemptJourney';
+import { assertTrustedScoringQuestionCompatibility } from '../src/app/trustedScoringCompatibility';
 
 const test = {
   id: 'test-1', title: 'Trusted journey', category: 'CGSSB',
@@ -55,6 +56,32 @@ await assert.rejects(() => submitAndLoadTrustedAttemptReview({
 assert.equal(submitCalls, 0, 'disabled gate must not submit');
 assert.equal(reviewCalls, 0, 'disabled gate must not load review');
 assert.equal(projectionReads, 0, 'disabled gate must not read projections');
+
+assertTrustedScoringQuestionCompatibility(test, questions);
+assert.throws(
+  () => assertTrustedScoringQuestionCompatibility(test, [
+    { ...questions[0], questionType: 'matching' } as StudentQuestion,
+    questions[1],
+  ]),
+  /not yet supported/,
+);
+assert.throws(
+  () => assertTrustedScoringQuestionCompatibility(test, [
+    { ...questions[0], options: [{ label: 'A', text: 'One' }, { label: 'E', text: 'Five' }] },
+    questions[1],
+  ] as StudentQuestion[]),
+  /A-D labels/,
+);
+const submitCallsBeforeUnsupported = submitCalls;
+await assert.rejects(() => submitAndLoadTrustedAttemptReview({
+  test, identity, config,
+  submission: { testId: 'test-1', timeTakenSeconds: 45, submissionId: 'client-session-unsupported', responses: { q1: 'B' } },
+  client, readQuestions: async (_db, ids) => questions.map((question, index) => ({
+    id: question.id,
+    data: { ...question, ...(index === 0 ? { questionType: 'multi_statement' } : {}) } as unknown as Record<string, unknown>,
+  })),
+}), /not yet supported/);
+assert.equal(submitCalls, submitCallsBeforeUnsupported, 'unsupported exam must be rejected before server submission');
 
 const result = await submitAndLoadTrustedAttemptReview({
   test, identity, config,
