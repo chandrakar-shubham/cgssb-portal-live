@@ -213,6 +213,9 @@ function MainApp() {
   const {
     tests,
     setTests,
+    catalogState: testsCatalogState,
+    catalogError: testsCatalogError,
+    retryLoadTests,
     syncDefaultCatalog: handleSyncDefaultCatalog,
   } = useTestManager(currentRoute === 'admin' && isAdminAuthenticated);
 
@@ -477,7 +480,26 @@ function MainApp() {
           }}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
         />
-        <main className="flex-1 pb-20 md:pb-8">
+        {testsCatalogState === 'error' && (
+        <div role="alert" className="mx-auto mt-3 w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/40 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-rose-200">Test catalogue could not be loaded</p>
+              <p className="mt-1 text-xs text-rose-200/70">This is a connection or access error, not an empty catalogue. Your published tests have not been deleted.</p>
+              {import.meta.env.DEV && testsCatalogError && <p className="mt-1 text-[10px] text-rose-200/60 break-all">{testsCatalogError}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={retryLoadTests}
+              className="shrink-0 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-xs font-black text-rose-100 hover:bg-rose-500/20"
+            >
+              Retry loading
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 pb-20 md:pb-8">
         <React.Suspense fallback={<div className="min-h-[40vh] flex items-center justify-center text-sm text-slate-400">Loading section…</div>}>
           <SolutionsScreen
             attempt={activeAttemptReview}
