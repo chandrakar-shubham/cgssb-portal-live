@@ -90,6 +90,16 @@ await expectCode('UNSAFE_STUDENT_QUESTION', () =>
     document('q2'), document('q3'),
   ]),
 );
+await expectCode('UNSAFE_STUDENT_QUESTION', () =>
+  loadPublishedStudentExamQuestions(definition, async () => [
+    document('q1'), document('q2', { unapprovedInternalField: 'unexpected' }), document('q3'),
+  ]),
+);
+await expectCode('UNSAFE_STUDENT_QUESTION', () =>
+  loadPublishedStudentExamQuestions(definition, async () => [
+    document('q1'), document('q2', { options: [{ label: 'A', text: 'x', moderationTag: 'internal' }] }), document('q3'),
+  ]),
+);
 await assert.rejects(
   () => loadPublishedStudentExamQuestions(definition, async () => { throw new Error('Firestore unavailable'); }),
   /Firestore unavailable/,
