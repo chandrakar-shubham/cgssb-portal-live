@@ -127,9 +127,18 @@ export async function submitTrustedAttempt({ uid, submission, repository, now = 
     const definition = buildTrustedTestDefinition({
       test, questions: await repository.loadCanonicalQuestions(questionIds),
     });
-    const score = scoreTrustedTestDefinition(definition, submission.responses);
-    const suppliedStatuses = submission.questionStatuses || {};
     const allowedQuestionIds = new Set(definition.questionIds);
+    // Reject client-supplied response/status IDs outside the published test.
+    // Scoring ignores unknown response keys, but persisting them would pollute
+    // the candidate receipt and create ambiguous history/review records.
+    if (Object.keys(submission.responses).some(questionId => !allowedQuestionIds.has(questionId))) {
+      return { ok: false, status: 400, error: "UNASSIGNED_QUESTION_RESPONSE" };
+    }
+    const suppliedStatuses = submission.questionStatuses || {};
+    if (Object.keys(suppliedStatuses).some(questionId => !allowedQuestionIds.has(questionId))) {
+      return { ok: false, status: 400, error: "UNASSIGNED_QUESTION_STATUS" };
+    }
+    const score = scoreTrustedTestDefinition(definition, submission.responses);
     for (const [questionId, status] of Object.entries(suppliedStatuses)) {
       if (!allowedQuestionIds.has(questionId) ||
           !["not_visited", "unanswered", "answered", "marked_for_review", "answered_and_marked"].includes(status)) {
