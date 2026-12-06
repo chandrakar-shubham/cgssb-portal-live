@@ -1,5 +1,8 @@
 const VALID_SINGLE_OPTIONS = new Set(["A", "B", "C", "D"]);
-export const TRUSTED_SINGLE_KEY_QUESTION_TYPES = Object.freeze(["single", "single-choice", "mcq", "multiple-choice", ""]);
+export const TRUSTED_SINGLE_KEY_QUESTION_TYPES = Object.freeze([
+  "", "single", "single-choice", "mcq", "multiple-choice",
+  "matching", "assertion_reason", "multi_statement",
+]);
 
 /**
  * Pure authoritative-scoring primitive. Inputs must come from trusted records.
@@ -51,7 +54,7 @@ export function scoreAttempt({ questions, responses, defaultMarks = 1, defaultNe
     if (questionIds.has(question.id)) throw new TypeError("duplicate question ID");
     questionIds.add(question.id);
 
-    const type = String(question.questionType || question.type || "single").toLowerCase();
+    const type = String(question.questionType || question.type || "single").trim().toLowerCase();
     if (!Array.isArray(supportedQuestionTypes) || !supportedQuestionTypes.includes(type)) {
       throw new TypeError("unsupported question type requires an explicit scoring policy");
     }
