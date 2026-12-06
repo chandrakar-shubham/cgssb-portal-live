@@ -202,6 +202,56 @@ export function createTrustedScoringClient(options: TrustedScoringClientOptions)
     return payload;
   }
 
+  async function listMyAttempts(options: { limit?: number; cursor?: string | null } = {}): Promise<TrustedAttemptHistoryPage> {
+    const limit = options.limit ?? 25;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50 ||
+        (options.cursor !== undefined && options.cursor !== null &&
+         (typeof options.cursor !== 'string' || options.cursor.length > 2048))) {
+      throw new Error('Attempt history pagination options are invalid.');
+    }
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (options.cursor) params.set('cursor', options.cursor);
+    const payload = await request('/v1/attempts?' + params.toString());
+    if (!Array.isArray(payload.attempts) ||
+        !(payload.nextCursor === null || (typeof payload.nextCursor === 'string' && payload.nextCursor.length <= 2048))) {
+      throw new TrustedScoringApiError('Trusted history response is incomplete.', 502, 'INVALID_RESPONSE');
+    }
+    return {
+      attempts: payload.attempts.map(validateHistoryAttempt),
+      nextCursor: payload.nextCursor as string | null,
+    };
+  }
+
+  async function listAllMyAttempts(): Promise<Record<string, unknown>[]> {
+    const all: Record<string, unknown>[] = [];
+    const seenIds = new Set<string>();
+    const seenCursors = new Set<string>();
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      if (++pages > 10000) {
+        throw new TrustedScoringApiError('Trusted history exceeded the safe pagination boundary.', 502, 'INVALID_RESPONSE');
+      }
+      const page = await listMyAttempts({ limit: 50, cursor });
+      for (const attempt of page.attempts) {
+        const id = attempt.id as string;
+        if (!seenIds.has(id)) {
+          seenIds.add(id);
+          all.push(attempt);
+        }
+      }
+      cursor = page.nextCursor;
+      if (cursor && seenCursors.has(cursor)) {
+        throw new TrustedScoringApiError('Trusted history pagination cursor did not advance.', 502, 'INVALID_RESPONSE');
+      }
+      if (cursor) seenCursors.add(cursor);
+    } while (cursor);
+    return all.sort((a, b) =>
+      String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')) ||
+      String(b.id || '').localeCompare(String(a.id || ''))
+    );
+  }
+
   return {
     async submitAttempt(submission: TrustedAttemptSubmission) {
       const safeSubmission = validateSubmission(submission);
@@ -225,55 +275,8 @@ export function createTrustedScoringClient(options: TrustedScoringClientOptions)
       };
     },
 
-    async listMyAttempts(options: { limit?: number; cursor?: string | null } = {}): Promise<TrustedAttemptHistoryPage> {
-      const limit = options.limit ?? 25;
-      if (!Number.isInteger(limit) || limit < 1 || limit > 50 ||
-          (options.cursor !== undefined && options.cursor !== null &&
-           (typeof options.cursor !== 'string' || options.cursor.length > 2048))) {
-        throw new Error('Attempt history pagination options are invalid.');
-      }
-      const params = new URLSearchParams({ limit: String(limit) });
-      if (options.cursor) params.set('cursor', options.cursor);
-      const payload = await request('/v1/attempts?' + params.toString());
-      if (!Array.isArray(payload.attempts) ||
-          !(payload.nextCursor === null || (typeof payload.nextCursor === 'string' && payload.nextCursor.length <= 2048))) {
-        throw new TrustedScoringApiError('Trusted history response is incomplete.', 502, 'INVALID_RESPONSE');
-      }
-      return {
-        attempts: payload.attempts.map(validateHistoryAttempt),
-        nextCursor: payload.nextCursor as string | null,
-      };
-    },
-
-    async listAllMyAttempts(): Promise<Record<string, unknown>[]> {
-      const all: Record<string, unknown>[] = [];
-      const seenIds = new Set<string>();
-      const seenCursors = new Set<string>();
-      let cursor: string | null = null;
-      let pages = 0;
-      do {
-        if (++pages > 10000) {
-          throw new TrustedScoringApiError('Trusted history exceeded the safe pagination boundary.', 502, 'INVALID_RESPONSE');
-        }
-        const page = await this.listMyAttempts({ limit: 50, cursor });
-        for (const attempt of page.attempts) {
-          const id = attempt.id as string;
-          if (!seenIds.has(id)) {
-            seenIds.add(id);
-            all.push(attempt);
-          }
-        }
-        cursor = page.nextCursor;
-        if (cursor && seenCursors.has(cursor)) {
-          throw new TrustedScoringApiError('Trusted history pagination cursor did not advance.', 502, 'INVALID_RESPONSE');
-        }
-        if (cursor) seenCursors.add(cursor);
-      } while (cursor);
-      return all.sort((a, b) =>
-        String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')) ||
-        String(b.id || '').localeCompare(String(a.id || ''))
-      );
-    },
+    listMyAttempts,
+    listAllMyAttempts,
 
     async getAttemptReview(attemptId: string): Promise<TrustedAttemptReview> {
       if (!ID_PATTERN.test(attemptId)) throw new Error('Attempt ID is invalid.');
