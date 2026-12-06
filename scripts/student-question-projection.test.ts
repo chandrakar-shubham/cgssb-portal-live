@@ -14,6 +14,7 @@ const canonical = {
   statements: [{ id: 1, text: 'Statement', textHindi: 'कथन', correct: true, explanation: 'private', modelKey: 'A', nested: { isCorrect: true } }],
   columnA: [{ id: 'a', text: 'Left', isAnswer: true, answer: 'B', finalAmendedKey: 'C' }],
   columnB: [null, { id: 'b', text: 'Right', correctAnswer: 'B', moderationNotes: 'private' }],
+  pypAppearances: [{ id: 'pyq-1', examName: 'CGPSC', year: 2024, shift: 'Morning', answerKey: 'A', internalNotes: 'private', nested: { correctOption: 'B' } }],
   correctOption: 'A',
   correctAnswer: 'A',
   modelKey: 'B',
@@ -40,6 +41,10 @@ assert.deepEqual(projected.options, [{ label: 'A', text: 'Option A', textHindi: 
 assert.deepEqual(projected.statements, [{ id: 1, text: 'Statement', textHindi: 'कथन' }]);
 assert.deepEqual(projected.columnA, [{ id: 'a', text: 'Left' }]);
 assert.deepEqual(projected.columnB, [{}, { id: 'b', text: 'Right' }]);
+assert.deepEqual(projected.pypAppearances, [{ id: 'pyq-1', examName: 'CGPSC', year: 2024, shift: 'Morning' }]);
+assert.equal('answerKey' in projected.pypAppearances![0], false);
+assert.equal('internalNotes' in projected.pypAppearances![0], false);
+assert.equal('nested' in projected.pypAppearances![0], false);
 assert.equal('isCorrect' in projected.options[0], false);
 assert.equal('correctOption' in projected.options[0], false);
 assert.equal('explanation' in projected.options[0], false);
