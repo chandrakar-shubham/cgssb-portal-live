@@ -92,7 +92,7 @@ test("uses the current app's one-third default penalty when a question omits neg
   assert.equal(result.netScore, 0);
 });
 
-test("scores matching, assertion-reason, and multi-statement questions with one keyed option", () => {
+test("scores matching, assertion-reason, and multi-statement display formats with one keyed option", () => {
   const structuredQuestions = [
     { id: "match-1", questionType: "matching", correctOption: "C", marks: 2, negativeMarks: 0.5 },
     { id: "assert-1", questionType: "assertion_reason", correctOption: "A", marks: 2, negativeMarks: 0.5 },
@@ -101,7 +101,7 @@ test("scores matching, assertion-reason, and multi-statement questions with one 
   const result = scoreAttempt({
     questions: structuredQuestions,
     responses: { "match-1": "C", "assert-1": "B", "statement-1": "D" },
-    supportedQuestionTypes: ["single", "single-choice", "mcq", "multiple-choice", "matching", "assertion_reason", "multi_statement", ""],
+    supportedQuestionTypes: undefined,
   });
   assert.equal(result.correctCount, 2);
   assert.equal(result.incorrectCount, 1);
@@ -111,14 +111,20 @@ test("scores matching, assertion-reason, and multi-statement questions with one 
 });
 
 
-test("trusted scorer rejects matching, assertion/reason, and multi-statement even if caller supplies exported type allowlist", async () => {
+test("trusted scorer allows verified single-A-D display formats and rejects non-choice types", async () => {
   const { TRUSTED_SINGLE_KEY_QUESTION_TYPES } = await import("../src/scoring.mjs");
   for (const questionType of ["matching", "assertion_reason", "multi_statement"]) {
+    assert.equal(TRUSTED_SINGLE_KEY_QUESTION_TYPES.includes(questionType), true);
+    assert.doesNotThrow(() => scoreAttempt({
+      questions: [{ id: "q1", questionType, correctOption: "A" }],
+      responses: { q1: "A" },
+    }));
+  }
+  for (const questionType of ["essay", "multiple_correct", "drag_and_drop"]) {
     assert.equal(TRUSTED_SINGLE_KEY_QUESTION_TYPES.includes(questionType), false);
     assert.throws(() => scoreAttempt({
       questions: [{ id: "q1", questionType, correctOption: "A" }],
       responses: { q1: "A" },
-      supportedQuestionTypes: TRUSTED_SINGLE_KEY_QUESTION_TYPES,
     }), /unsupported question type/);
   }
 });
