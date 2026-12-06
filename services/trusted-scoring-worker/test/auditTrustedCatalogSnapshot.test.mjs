@@ -59,7 +59,7 @@ test("audits only a validated snapshot and returns a safe aggregate report", () 
   assert.deepEqual(report.audit.issueCodeCounts, { UNSUPPORTED_QUESTION_TYPE: 1 });
   assert.deepEqual(report.audit.results.map(item => item.testId), [
     "synthetic-test-valid",
-    "synthetic-test-invalid",
+    "synthetic-test-unsupported",
   ]);
 
   const serialized = JSON.stringify(report);
