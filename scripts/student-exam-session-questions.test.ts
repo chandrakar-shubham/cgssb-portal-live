@@ -62,6 +62,13 @@ async function expectCode(
 await expectCode('UNSAFE_STUDENT_QUESTION', () =>
   loadPublishedStudentExamQuestions(testDefinition, {
     firestore: null,
+    readDocuments: async () => null as any,
+  }),
+);
+
+await expectCode('UNSAFE_STUDENT_QUESTION', () =>
+  loadPublishedStudentExamQuestions(testDefinition, {
+    firestore: null,
     readDocuments: async () => [{
       id: 'q-1',
       data: { ...question('q-1'), correctOption: 'A' } as unknown as Record<string, unknown>,
