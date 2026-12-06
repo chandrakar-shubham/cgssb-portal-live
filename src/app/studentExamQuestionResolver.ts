@@ -29,17 +29,12 @@ export class StudentExamResolutionError extends Error {
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
- * Resolve only the exact ordered question set declared by a published test.
- *
- * This function is deliberately pure and does not fetch data, perform fallback
- * expansion, or mutate the supplied records. Callers must obtain question
- * records from the student-safe projection source, never the canonical
- * `questions` collection. It is not wired into the live exam loader yet.
+ * Validate the published test manifest before any projection reads occur.
+ * Returns the exact ordered IDs that the student client is allowed to request.
  */
-export function resolvePublishedStudentExamQuestions(
+export function getPublishedStudentExamQuestionIds(
   test: Pick<MockTest, 'id' | 'isPublished' | 'sections' | 'questionCount'>,
-  projectedQuestions: readonly StudentQuestion[],
-): StudentExamQuestion[] {
+): string[] {
   if (!test || typeof test !== 'object' || test.isPublished !== true) {
     throw new StudentExamResolutionError(
       'TEST_NOT_PUBLISHED',
@@ -61,6 +56,7 @@ export function resolvePublishedStudentExamQuestions(
   }
 
   const orderedIds: string[] = [];
+  const seenIds = new Set<string>();
   for (const section of test.sections) {
     if (!section || !Array.isArray(section.questionIds)) {
       throw new StudentExamResolutionError(
@@ -76,12 +72,13 @@ export function resolvePublishedStudentExamQuestions(
           'The published test contains an invalid question ID.',
         );
       }
-      if (orderedIds.includes(id)) {
+      if (seenIds.has(id)) {
         throw new StudentExamResolutionError(
           'DUPLICATE_TEST_QUESTION_ID',
           'The published test assigns the same question more than once.',
         );
       }
+      seenIds.add(id);
       orderedIds.push(id);
     }
   }
@@ -96,6 +93,23 @@ export function resolvePublishedStudentExamQuestions(
       'The published test question count does not match its explicit question IDs.',
     );
   }
+
+  return orderedIds;
+}
+
+/**
+ * Resolve only the exact ordered question set declared by a published test.
+ *
+ * This function is deliberately pure and does not fetch data, perform fallback
+ * expansion, or mutate the supplied records. Callers must obtain question
+ * records from the student-safe projection source, never the canonical
+ * `questions` collection. It is not wired into the live exam loader yet.
+ */
+export function resolvePublishedStudentExamQuestions(
+  test: Pick<MockTest, 'id' | 'isPublished' | 'sections' | 'questionCount'>,
+  projectedQuestions: readonly StudentQuestion[],
+): StudentExamQuestion[] {
+  const orderedIds = getPublishedStudentExamQuestionIds(test);
 
   if (!Array.isArray(projectedQuestions)) {
     throw new StudentExamResolutionError(
