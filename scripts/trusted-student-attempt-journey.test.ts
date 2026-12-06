@@ -81,7 +81,7 @@ assert.throws(
 );
 const submitCallsBeforeUnsupported = submitCalls;
 assert.throws(() => assertTrustedScoringQuestionCompatibility(test, [
-  { ...questions[0], questionType: 'essay' } as StudentQuestion,
+  { ...questions[0], questionType: 'essay' } as unknown as StudentQuestion,
   questions[1],
 ]), /not yet supported/);
 assert.equal(submitCalls, submitCallsBeforeUnsupported, 'unsupported question formats must fail preflight');
