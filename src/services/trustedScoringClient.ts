@@ -103,6 +103,18 @@ export class TrustedScoringApiError extends Error {
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const ANSWERS = new Set(['A', 'B', 'C', 'D', null]);
 const PALETTE_STATUSES = new Set(['not_visited', 'unanswered', 'answered', 'marked_for_review', 'answered_and_marked']);
+const REVIEW_ATTEMPT_FIELDS = new Set([
+  'id', 'userId', 'userName', 'testId', 'testTitle', 'category', 'submittedAt',
+  'timeTakenSeconds', 'totalDurationSeconds', 'responses', 'questionStatuses',
+  'score', 'maxScore', 'percentage', 'accuracy', 'correctCount', 'incorrectCount',
+  'unattemptedCount', 'attemptedCount', 'markedForReviewCount', 'negativeMarksDeducted',
+  'sectorAnalysis', 'submissionId', 'scoreBreakdown',
+]);
+const REVIEW_BREAKDOWN_FIELDS = new Set(['rawScore', 'questionResults']);
+const REVIEW_QUESTION_RESULT_FIELDS = new Set([
+  'questionId', 'subject', 'status', 'marks', 'negativeMarks', 'score',
+  'correctOption', 'explanation', 'explanationHindi',
+]);
 
 function validateBaseUrl(value: string): string {
   let url: URL;
@@ -324,6 +336,9 @@ export function createTrustedScoringClient(options: TrustedScoringClientOptions)
         throw new TrustedScoringApiError('Trusted review response is incomplete.', 502, 'INVALID_RESPONSE');
       }
       const attempt = payload.attempt as Record<string, unknown>;
+      if (Object.keys(attempt).some(field => !REVIEW_ATTEMPT_FIELDS.has(field))) {
+        throw new TrustedScoringApiError('Trusted review response contains an unexpected attempt field.', 502, 'INVALID_RESPONSE');
+      }
       if (attempt.id !== attemptId) {
         throw new TrustedScoringApiError('Trusted review response does not match the requested attempt.', 502, 'INVALID_RESPONSE');
       }
@@ -337,7 +352,11 @@ export function createTrustedScoringClient(options: TrustedScoringClientOptions)
             !Array.isArray((breakdown as Record<string, unknown>).questionResults)) {
           throw new TrustedScoringApiError('Trusted review response contains an invalid score breakdown.', 502, 'INVALID_RESPONSE');
         }
-        const questionResults = (breakdown as Record<string, unknown>).questionResults as unknown[];
+        const breakdownRecord = breakdown as Record<string, unknown>;
+        if (Object.keys(breakdownRecord).some(field => !REVIEW_BREAKDOWN_FIELDS.has(field))) {
+          throw new TrustedScoringApiError('Trusted review response contains an unexpected breakdown field.', 502, 'INVALID_RESPONSE');
+        }
+        const questionResults = breakdownRecord.questionResults as unknown[];
         if (questionResults.length === 0 || questionResults.length > 500) {
           throw new TrustedScoringApiError('Trusted review response contains an invalid question result count.', 502, 'INVALID_RESPONSE');
         }
@@ -347,7 +366,8 @@ export function createTrustedScoringClient(options: TrustedScoringClientOptions)
             throw new TrustedScoringApiError('Trusted review response contains an invalid question result.', 502, 'INVALID_RESPONSE');
           }
           const questionResult = result as Record<string, unknown>;
-          if (typeof questionResult.questionId !== 'string' || !ID_PATTERN.test(questionResult.questionId) ||
+          if (Object.keys(questionResult).some(field => !REVIEW_QUESTION_RESULT_FIELDS.has(field)) ||
+              typeof questionResult.questionId !== 'string' || !ID_PATTERN.test(questionResult.questionId) ||
               seenQuestionIds.has(questionResult.questionId) ||
               typeof questionResult.subject !== 'string' ||
               !['correct', 'incorrect', 'unattempted'].includes(questionResult.status as string) ||
