@@ -1,5 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { AlertTriangle, RefreshCw, Trash2, Home } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
@@ -47,14 +47,15 @@ export class ErrorBoundary extends Component<Props, State> {
     window.location.reload();
   };
 
-  private handleClearStorageAndReload = () => {
+  private handleSafeRecoveryReload = () => {
+    // Do not clear localStorage: it contains active exam checkpoints and
+    // student preferences. Reset only the one-shot chunk-recovery guard.
     try {
-      localStorage.clear();
-      sessionStorage.clear();
+      sessionStorage.removeItem('cgtest_auto_chunk_heal');
     } catch (e) {
-      console.warn('Could not clear storage:', e);
+      console.warn('Could not reset the app recovery flag:', e);
     }
-    window.location.href = '/';
+    window.location.reload();
   };
 
   private handleGoHome = () => {
@@ -82,7 +83,7 @@ export class ErrorBoundary extends Component<Props, State> {
               </h2>
               <p className="text-xs text-slate-400 leading-relaxed">
                 This might happen if previous session cache or temporary local storage conflicts with the latest update.
-                You can reload or clear local cached data below.
+                You can safely reload the portal. Your locally saved exam progress will be preserved.
               </p>
 
               {this.state.error && (
@@ -104,11 +105,11 @@ export class ErrorBoundary extends Component<Props, State> {
 
               <button
                 type="button"
-                onClick={this.handleClearStorageAndReload}
+                onClick={this.handleSafeRecoveryReload}
                 className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 font-bold text-xs rounded-xl transition cursor-pointer"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>Clear Cache & Reset</span>
+                <RefreshCw className="w-4 h-4" />
+                <span>Safe Recovery Reload</span>
               </button>
 
               <button
