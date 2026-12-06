@@ -1,5 +1,5 @@
 const VALID_SINGLE_OPTIONS = new Set(["A", "B", "C", "D"]);
-export const TRUSTED_SINGLE_KEY_QUESTION_TYPES = Object.freeze(["single", "single-choice", "mcq", "multiple-choice", "matching", "assertion_reason", "multi_statement", ""]);
+export const TRUSTED_SINGLE_KEY_QUESTION_TYPES = Object.freeze(["single", "single-choice", "mcq", "multiple-choice", ""]);
 
 /**
  * Pure authoritative-scoring primitive. Inputs must come from trusted records.
