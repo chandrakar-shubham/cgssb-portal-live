@@ -43,6 +43,12 @@ export async function loadPublishedStudentExamQuestions(
   const ids = getPublishedStudentExamQuestionIds(test);
 
   const documents = await readDocuments(firestore, ids);
+  if (!Array.isArray(documents)) {
+    throw new StudentExamResolutionError(
+      'UNSAFE_STUDENT_QUESTION',
+      'Student question projection reader returned an invalid result.',
+    );
+  }
   const projectedQuestions = documents.map(({ id, data }) => {
     if (!data || typeof data !== 'object' || data.id !== id) {
       throw new StudentExamResolutionError(
