@@ -69,6 +69,18 @@ export type StudentQuestion = Pick<
   | 'updatedAt'
 > & { options: QuestionOption[] };
 
+const STRING_ARRAY_FIELDS = new Set(['exams', 'subjects', 'sourceIds', 'repeatedInExams', 'similarQuestionIds']);
+const STRING_FIELDS = new Set([
+  'id', 'uniqueQuestionId', 'authority', 'subCategory', 'postName', 'examName',
+  'authorityId', 'programId', 'postId', 'seriesId', 'category', 'subject',
+  'topic', 'subtopic', 'questionType', 'type', 'subjectCategory', 'questionLanguage',
+  'question', 'questionHindi', 'questionText', 'text', 'questionEnglish', 'textHindi',
+  'assertion', 'assertionHindi', 'reason', 'reasonHindi', 'imageUrl', 'diagramSvg',
+  'currentAffairTopicId', 'region', 'date', 'monthYear', 'originType', 'pypSource',
+  'examSource', 'moduleId', 'chapterId', 'chapterName', 'chapter', 'createdAt', 'updatedAt',
+]);
+const NUMBER_FIELDS = new Set(['year', 'marks', 'negativeMarks', 'idealTimeSeconds']);
+
 const STUDENT_QUESTION_FIELDS = [
   'id', 'uniqueQuestionId', 'authority', 'subCategory', 'postName', 'examName',
   'year', 'authorityId', 'programId', 'postId', 'seriesId', 'category',
@@ -105,7 +117,7 @@ export function toStudentQuestion(question: Question | Record<string, unknown>):
         const item = option as Record<string, unknown>;
         const safe: Record<string, unknown> = {};
         for (const key of ['label', 'id', 'text', 'textHindi']) {
-          if (Object.prototype.hasOwnProperty.call(item, key)) safe[key] = item[key];
+          if (typeof item[key] === 'string') safe[key] = item[key];
         }
         return safe;
       });
@@ -116,9 +128,10 @@ export function toStudentQuestion(question: Question | Record<string, unknown>):
         if (!appearance || typeof appearance !== 'object') return {};
         const item = appearance as Record<string, unknown>;
         const safe: Record<string, unknown> = {};
-        for (const key of ['id', 'examName', 'year', 'shift']) {
-          if (Object.prototype.hasOwnProperty.call(item, key)) safe[key] = item[key];
+        for (const key of ['id', 'examName', 'shift']) {
+          if (typeof item[key] === 'string') safe[key] = item[key];
         }
+        if (typeof item.year === 'number' && Number.isFinite(item.year)) safe.year = item.year;
         return safe;
       });
     } else if (['statements', 'columnA', 'columnB'].includes(field) && Array.isArray(value)) {
@@ -126,13 +139,18 @@ export function toStudentQuestion(question: Question | Record<string, unknown>):
         if (!entry || typeof entry !== 'object') return {};
         const item = entry as Record<string, unknown>;
         const safe: Record<string, unknown> = {};
-        for (const key of ['id', 'text', 'textHindi']) {
-          if (Object.prototype.hasOwnProperty.call(item, key)) safe[key] = item[key];
+        if (typeof item.id === 'string' || typeof item.id === 'number') safe.id = item.id;
+        for (const key of ['text', 'textHindi']) {
+          if (typeof item[key] === 'string') safe[key] = item[key];
         }
         return safe;
       });
-    } else {
-      projected[field] = value;
+    } else if (STRING_ARRAY_FIELDS.has(field)) {
+      if (Array.isArray(value) && value.every(entry => typeof entry === 'string')) projected[field] = value;
+    } else if (STRING_FIELDS.has(field)) {
+      if (typeof value === 'string') projected[field] = value;
+    } else if (NUMBER_FIELDS.has(field)) {
+      if (typeof value === 'number' && Number.isFinite(value)) projected[field] = value;
     }
   }
   return projected as StudentQuestion;
