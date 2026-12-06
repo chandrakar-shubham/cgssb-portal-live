@@ -5,6 +5,8 @@ import type { TrustedScoringIdentity, TrustedScoringRuntimeConfig } from './trus
 import { isTrustedScoringFeatureEnabled } from './trustedScoringFeatureGate';
 import { submitTrustedExamAttempt } from './trustedExamSubmission';
 import { loadTrustedAttemptReview } from './trustedAttemptReviewOrchestrator';
+import { loadPublishedStudentExamQuestions } from './studentExamSessionQuestions';
+import { assertTrustedScoringQuestionCompatibility } from './trustedScoringCompatibility';
 import type { TrustedReviewQuestion } from './trustedAttemptReviewAdapter';
 
 export interface TrustedStudentAttemptClient {
@@ -55,6 +57,12 @@ export async function submitAndLoadTrustedAttemptReview(
     throw new Error('Trusted student attempt journey identity does not match the active test.');
   }
 
+  // Validate the exact student-safe question set and scorer compatibility before
+  // creating a billable/visible server attempt. Missing projections must never
+  // strand a student with a submitted score but no reviewable exam content.
+  const studentQuestions = await loadPublishedStudentExamQuestions(input.test);
+  assertTrustedScoringQuestionCompatibility(input.test, studentQuestions);
+
   const submitted = await submitTrustedExamAttempt({
     test: input.test,
     userId: uid,
@@ -68,6 +76,7 @@ export async function submitAndLoadTrustedAttemptReview(
     config: input.config,
     client: input.client,
     readQuestions: input.readQuestions,
+    preloadedQuestions: studentQuestions,
   });
 
   const receipt = reviewed.attempt;
