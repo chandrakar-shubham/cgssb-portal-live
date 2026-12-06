@@ -122,3 +122,25 @@ test("rejects repository response whose attempt ID differs from requested ID", a
   assert.equal(result.status, 503);
   assert.equal(result.error, "ATTEMPT_REPOSITORY_SCOPE_VIOLATION");
 });
+
+
+test("preserves all canonical exam palette statuses in review receipts", async () => {
+  const attempt = {
+    ...baseAttempt,
+    questionStatuses: {
+      q1: "not_visited", q2: "unanswered", q3: "answered",
+      q4: "marked_for_review", q5: "answered_and_marked",
+      q6: "markedForReview", leaked: "answer_key_exposed",
+    },
+  };
+  const result = await loadAuthorizedAttemptReview({
+    uid: "student-1", attemptId: "attempt-1",
+    repository: { async loadAttemptForReview() {
+      return { attempt, releasePolicy: { mode: "manual", isReleased: false }, isAuthorizedAdmin: false };
+    } },
+  });
+  assert.deepEqual(result.result.questionStatuses, {
+    q1: "not_visited", q2: "unanswered", q3: "answered",
+    q4: "marked_for_review", q5: "answered_and_marked",
+  });
+});
