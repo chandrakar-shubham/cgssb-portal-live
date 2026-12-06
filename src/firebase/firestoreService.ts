@@ -553,8 +553,16 @@ export async function fetchTestsFromFirestore(): Promise<MockTest[]> {
   }
 }
 
-export function subscribeToTests(callback: (tests: MockTest[]) => void): Unsubscribe {
-  if (!db) return () => {};
+export function subscribeToTests(
+  callback: (tests: MockTest[]) => void,
+  onError?: (error: unknown) => void,
+): Unsubscribe {
+  if (!db) {
+    const error = new Error('Firestore is not configured');
+    console.error('[Tests] Cannot subscribe to the test catalogue:', error);
+    onError?.(error);
+    return () => {};
+  }
   try {
     return onSnapshot(
       collection(db, COLLECTIONS.TESTS),
@@ -564,10 +572,13 @@ export function subscribeToTests(callback: (tests: MockTest[]) => void): Unsubsc
         callback(items);
       },
       (err) => {
-        console.warn('Tests snapshot listener note:', err);
+        console.error('[Tests] Test catalogue subscription failed:', err);
+        onError?.(err);
       }
     );
-  } catch {
+  } catch (error) {
+    console.error('[Tests] Could not create test catalogue subscription:', error);
+    onError?.(error);
     return () => {};
   }
 }
