@@ -37,6 +37,29 @@ test("scores only resolved trusted questions using per-question overrides and te
   assert.equal(result.maxScore, 7);
 });
 
+test("trusted definition and scorer handle structured display formats as one A-D answer", () => {
+  const definition = buildTrustedTestDefinition({
+    test: {
+      id: "structured-test", title: "Structured", isPublished: true,
+      questionCount: 3, durationMinutes: 30, marksPerQuestion: 2, negativeMarksPerQuestion: 0.5,
+      sections: [{ id: "s1", questionIds: ["match", "assert", "statements"] }],
+    },
+    questions: [
+      { id: "match", questionType: "matching", correctOption: "C", marks: 2, negativeMarks: 0.5 },
+      { id: "assert", questionType: "assertion_reason", correctOption: "A", marks: 2, negativeMarks: 0.5 },
+      { id: "statements", questionType: "multi_statement", correctOption: "D", marks: 2, negativeMarks: 0.5 },
+    ],
+  });
+  const result = scoreTrustedTestDefinition(definition, {
+    match: "C", assert: "B", statements: "D",
+  });
+  assert.equal(result.correctCount, 2);
+  assert.equal(result.incorrectCount, 1);
+  assert.equal(result.unattemptedCount, 0);
+  assert.equal(result.netScore, 3.5);
+  assert.deepEqual(result.questionResults.map(item => item.status), ["correct", "incorrect", "correct"]);
+});
+
 test("rejects a response for a question not assigned to the test", () => {
   assert.throws(() => scoreTrustedTestDefinition(trustedDefinition, {
     q1: "A",
