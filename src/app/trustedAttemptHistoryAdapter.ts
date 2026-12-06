@@ -66,6 +66,23 @@ export function parseTrustedAttemptHistoryRecord(value: unknown, authenticatedUi
       (typeof raw.attemptedCount !== 'number' || !Number.isFinite(raw.attemptedCount))) {
     throw new Error('Trusted history attempt has invalid attemptedCount.');
   }
+  const integerFields = [
+    'timeTakenSeconds', 'totalDurationSeconds', 'correctCount', 'incorrectCount',
+    'unattemptedCount', 'markedForReviewCount',
+  ] as const;
+  if (integerFields.some(field => !Number.isInteger(raw[field]) || (raw[field] as number) < 0) ||
+      (raw.attemptedCount !== undefined &&
+        (!Number.isInteger(raw.attemptedCount) || (raw.attemptedCount as number) < 0)) ||
+      (raw.score as number) < 0 || (raw.maxScore as number) < 0 ||
+      (raw.score as number) > (raw.maxScore as number) + 0.01 ||
+      (raw.percentage as number) < 0 || (raw.percentage as number) > 100 ||
+      (raw.accuracy as number) < 0 || (raw.accuracy as number) > 100 ||
+      (raw.negativeMarksDeducted as number) < 0 ||
+      (raw.timeTakenSeconds as number) > 86400 ||
+      (raw.totalDurationSeconds as number) < 60 ||
+      (raw.totalDurationSeconds as number) > 86400) {
+    throw new Error('Trusted history attempt has out-of-range score, timing, or count fields.');
+  }
 
   const responses = plainRecord(raw.responses, 'responses');
   const statuses = plainRecord(raw.questionStatuses, 'question statuses');
@@ -95,6 +112,15 @@ export function parseTrustedAttemptHistoryRecord(value: unknown, authenticatedUi
       attemptedCount + (raw.unattemptedCount as number) !== questionIds.length ||
       markedCount !== (raw.markedForReviewCount as number)) {
     throw new Error('Trusted history attempt violates question-count invariants.');
+  }
+  const expectedPercentage = (raw.maxScore as number) > 0
+    ? Number((((raw.score as number) / (raw.maxScore as number)) * 100).toFixed(2))
+    : 0;
+  const expectedAccuracy = attemptedCount > 0
+    ? Number((((raw.correctCount as number) / attemptedCount) * 100).toFixed(2))
+    : 0;
+  if (raw.percentage !== expectedPercentage || raw.accuracy !== expectedAccuracy) {
+    throw new Error('Trusted history attempt percentages do not match aggregate scores and counts.');
   }
 
   if (!Array.isArray(raw.sectorAnalysis) || raw.sectorAnalysis.length > 500) {
