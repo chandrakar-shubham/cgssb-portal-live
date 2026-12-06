@@ -146,6 +146,13 @@ export function createFirestoreRestClient({ projectId, databaseId = "(default)",
           !Number.isInteger(limit) || limit < 1 || limit > 100) {
         throw new TypeError("invalid Firestore structured query");
       }
+      if (cursor !== undefined && cursor !== null &&
+          (!cursor || typeof cursor !== "object" || Array.isArray(cursor) ||
+           Object.keys(cursor).some(key => !["submittedAt", "id"].includes(key)) ||
+           typeof cursor.submittedAt !== "string" || !Number.isFinite(Date.parse(cursor.submittedAt)) ||
+           typeof cursor.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(cursor.id))) {
+        throw new TypeError("invalid Firestore query cursor");
+      }
       const fieldFilters = filters.map(filter => {
         if (!filter || typeof filter.field !== "string" || filter.op !== "EQUAL" || typeof filter.value !== "string") {
           throw new TypeError("invalid Firestore query filter");
